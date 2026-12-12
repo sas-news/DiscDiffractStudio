@@ -14,6 +14,7 @@ import sys
 
 CJK = re.compile(r"[　-〿㐀-鿿＀-￯]")
 KANA = re.compile(r"[\u3040-\u30ff]")
+IDEOGRAPH = re.compile(r"[\u3400-\u9fff]")
 HOLE = re.compile(r"\{(\d+)(?:[,:][^{}]*)?\}")
 _exact, _patterns, _cache = {}, [], {}
 _translated = set()                                      # the catalogue's own texts: translated, even without kana
@@ -56,8 +57,11 @@ def _sep():
 
 
 def _residual(s):
-    """How much Chinese is left in a text (used to choose the best of several translations)."""
-    return 0 if not has_chinese(s) else len(CJK.findall(s))
+    """How much Chinese is left in a text (used to choose the best of several translations). In Japanese only the
+    ideographs count: converting a full-width colon to an ASCII one is no progress."""
+    if not has_chinese(s):
+        return 0
+    return len((IDEOGRAPH if japanese() else CJK).findall(s))
 
 
 def _catalogue_path():

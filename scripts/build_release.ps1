@@ -17,6 +17,8 @@ $python = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
 $ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
 $dotnet = if ($env:HOLO_DOTNET) { $env:HOLO_DOTNET } else { 'dotnet' }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:PYTHONUTF8 = '1'                       # the engine prints the texts it answers with (Chinese by default)
+$env:PYTHONIOENCODING = 'utf-8'             # even when stdout is a pipe with a cp1252 locale
 $env:DOTNET_NOLOGO = '1'
 $env:HOLO_DOTNET = $dotnet
 

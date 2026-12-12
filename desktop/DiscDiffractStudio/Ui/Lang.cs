@@ -30,6 +30,7 @@ public static class Lang
     static readonly object gate = new();
     static readonly Regex Cjk = new(@"[　-〿㐀-鿿＀-￯]", RegexOptions.Compiled);
     static readonly Regex Kana = new(@"[\u3040-\u30ff]", RegexOptions.Compiled);
+    static readonly Regex Ideograph = new(@"[\u3400-\u9fff]", RegexOptions.Compiled);
     static readonly Regex Hole = new(@"\{(\d+)(?:[,:][^{}]*)?\}", RegexOptions.Compiled);
 
     /// <summary>Texts that had Chinese left after translation (to find what the catalogue still lacks).</summary>
@@ -44,8 +45,9 @@ public static class Lang
         return !Kana.IsMatch(s) && !translated.Contains(s);
     }
 
-    /// <summary>How much Chinese is left in a text (used to choose the best of several translations).</summary>
-    static int Residual(string s) => HasChinese(s) ? Cjk.Matches(s).Count : 0;
+    /// <summary>How much Chinese is left in a text (used to choose the best of several translations). In Japanese only
+    /// the ideographs count: turning a full-width colon into an ASCII one is no progress.</summary>
+    static int Residual(string s) => HasChinese(s) ? (Japanese ? Ideograph : Cjk).Matches(s).Count : 0;
 
     /// <summary>What joins two translated pieces: a space in English, nothing in Japanese.</summary>
     static string Sep => Japanese ? "" : " ";
