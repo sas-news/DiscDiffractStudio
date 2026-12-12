@@ -48,7 +48,7 @@ public static partial class StudioDialogs
 /// engine (read_discproj), its six numbers shown; "I completed the calibration" must be ticked before it is applied.</summary>
 internal sealed class StartDialog : DialogForm
 {
-    static int CaptionWidth => Lang.English ? 250 : 220;          // "Quadratic track-pitch coefficient"
+    static int CaptionWidth => Lang.English || Lang.Japanese ? 250 : 220;          // "Quadratic track-pitch coefficient"
     const string DisHome = "https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio";
     static string? lastFolder;
 

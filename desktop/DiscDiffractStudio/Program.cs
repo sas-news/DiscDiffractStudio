@@ -6,7 +6,8 @@ namespace DiscDiffractStudio;
 internal static class Program
 {
     /// <summary>DiscDiffractStudio.exe [project.ddstudio.json]   the window
-    /// DiscDiffractStudio.exe --write-help &lt;folder&gt;          the user guide (使用说明.html, UserGuide.html) written there</summary>
+    /// DiscDiffractStudio.exe [--lang zh|en|ja]          the language (else the one chosen at the first start)
+    /// DiscDiffractStudio.exe --write-help &lt;folder&gt;          the user guide (使用说明.html, UserGuide.html, ユーザーガイド.html) written there</summary>
     [STAThread]
     private static int Main(string[] args)
     {
@@ -27,7 +28,7 @@ internal static class Program
             try { PictureFinish.WarmUp(); }
             catch (Exception e) { MainForm.LogWindow("warm-up: " + e); }
         });
-        // the language: --lang en|zh, else the one chosen at the first start
+        // the language: --lang zh|en|ja, else the one chosen at the first start
         int li = Array.IndexOf(args, "--lang");
         string? lang = li >= 0 && li + 1 < args.Length ? args[li + 1] : null;
         args = li >= 0 ? args.Where((_, k) => k != li && k != li + 1).ToArray() : args;

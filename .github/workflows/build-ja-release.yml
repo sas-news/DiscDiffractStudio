@@ -1,0 +1,84 @@
+name: Build Japanese release
+
+# Builds the Japanese edition of Disc Diffraction Studio on a Windows runner and attaches the one-file portable
+# program and the zipped win-x64 folder to a GitHub release. Run it by hand: Actions → Build Japanese release →
+# Run workflow (or `gh workflow run build-ja-release.yml -f version=v1.0.1-ja.1`).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag (also used in the asset names)"
+        required: true
+        default: "v1.0.1-ja.1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ja-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Python 3.13 (the engine is packaged by PyInstaller)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: .NET 10 SDK (the window is net10.0-windows)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Show the toolchain
+        shell: pwsh
+        run: |
+          python --version
+          dotnet --version
+
+      - name: Install the engine's build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          # the release's engine is the CPU build: onnxruntime (not -gpu) and no CuPy, so the download stays small;
+          # the program still downloads the cut-out and depth models when a feature first needs them
+          python -m pip install "numpy>=1.24" "scipy>=1.10" "pillow>=9.0" "imageio-ffmpeg>=0.5" `
+            "onnxruntime>=1.20" "pyinstaller>=6.0"
+
+      - name: Build the release (engine, window, guides, licenses, portable, zip)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 -Version "${{ inputs.version }}" -Out out
+
+      - name: Show what was built
+        shell: pwsh
+        run: Get-ChildItem out | Format-Table Name, Length
+
+      - name: Upload the artifacts (kept with the run, too)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiscDiffractStudio-${{ inputs.version }}-win-x64
+          path: out/*
+          retention-days: 7
+          compression-level: 0
+
+      - name: Create the release and attach the two downloads
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ inputs.version }}"
+          $portable = "out/DiscDiffractStudio-$version-portable.exe"
+          $zip = "out/DiscDiffractStudio-$version-win-x64.zip"
+          gh release create $version $portable $zip `
+            --repo "${{ github.repository }}" `
+            --title "Disc Diffraction Studio $version 日本語版" `
+            --notes-file RELEASE_NOTES.ja.md
+          gh release view $version --repo "${{ github.repository }}" --json url,assets

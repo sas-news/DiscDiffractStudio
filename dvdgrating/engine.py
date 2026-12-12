@@ -543,7 +543,7 @@ def cmd_arrow_for(req):
             outside = 1.0 - fit["inside_share"]
             if outside >= 0.01:
                 note += (f" Placed like this, about {100 * outside:.0f}% of it falls outside the recordable area." if lang.english()
-                         else f"这样放约 {100 * outside:.0f}% 落在可刻录范围外。")
+                         else lang.t(f"这样放约 {100 * outside:.0f}% 落在可刻录范围外。"))
         except (TypeError, ValueError, IndexError, ProjectError):
             pass
     need = presets.needed_view(preset)
@@ -561,6 +561,9 @@ def cmd_arrow_for(req):
                       f"the arrow is now at {arrow:.1f}°")
             why = f"{lang.t(presets.EFFECT_WORDS[preset])} needs to be viewed by {view_en}"
             status = f"{why}, so {how_en}."
+        elif lang.japanese():                               # the same two lines in Japanese (Geometry.ArrowStatus)
+            why = lang.t(why)
+            status = lang.t(status)
     return {"arrow": arrow, "kind": kind, "name": name, "changed": changed, "note": note, "why": why, "status": status}
 
 

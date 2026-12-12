@@ -24,7 +24,7 @@ public sealed class StudioSettings
     public string? LastFolder { get; set; }
     /// <summary>人物浮动 has been placed here before: its models are opened as soon as a single picture is about to be placed.</summary>
     public bool UsedFloat { get; set; }
-    /// <summary>"en" or "zh", chosen at the first start (null: not chosen yet).</summary>
+    /// <summary>"zh", "en" or "ja", chosen at the first start (null: not chosen yet).</summary>
     public string? Language { get; set; }
 
     /// <summary>%APPDATA%\DiscDiffractStudio.</summary>

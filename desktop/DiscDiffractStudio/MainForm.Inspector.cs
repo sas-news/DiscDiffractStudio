@@ -1160,7 +1160,7 @@ public sealed partial class MainForm
             {
                 var g = f.With(turn: Geo.Wrap360(a - Geo.Upright));
                 changes["place"] = g.Place();
-                note = Geo.ArrowStatus(preset, g.CX, g.CY, g.Arrow) + (Lang.English ? " Ctrl+Z to undo." : "Ctrl+Z 撤销。");
+                note = Geo.ArrowStatus(preset, g.CX, g.CY, g.Arrow) + (Lang.English ? " Ctrl+Z to undo." : Lang.T("Ctrl+Z 撤销。"));
             }
         }
         await Edit(k, changes, note: note, busy: "正在按新的效果重新取帧、生成对象……");

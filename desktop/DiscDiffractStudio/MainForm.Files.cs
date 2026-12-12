@@ -19,7 +19,7 @@ public sealed partial class MainForm
         string root = Path.Combine(engine.Root, "projects");
         string workspace = Directory.Exists(root) ? root
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Disc Diffraction Studio Projects");
-        string name = (Lang.English ? "Project-" : "新工程-") + $"{DateTime.Now:yyyyMMdd-HHmmss}";
+        string name = (Lang.Japanese ? "プロジェクト-" : Lang.English ? "Project-" : "新工程-") + $"{DateTime.Now:yyyyMMdd-HHmmss}";
         return Path.Combine(workspace, name, name + HoloDocument.Extension);
     }
 

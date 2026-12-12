@@ -7,10 +7,11 @@ public static partial class StudioDialogs
 {
     public const string HelpFileName = "使用说明.html";
     public const string HelpFileNameEn = "UserGuide.html";
+    public const string HelpFileNameJa = "ユーザーガイド.html";
 
     /// <summary>帮助 → 使用说明: the help page in the default browser, in the window's language. A 使用说明.html /
-    /// UserGuide.html next to the program is used when there is one (the packaged program); otherwise the page is
-    /// written into %APPDATA%\DiscDiffractStudio and opened.</summary>
+    /// UserGuide.html / ユーザーガイド.html next to the program is used when there is one (the packaged program);
+    /// otherwise the page is written into %APPDATA%\DiscDiffractStudio and opened.</summary>
     public static void Help(IStudioHost host)
     {
         try
@@ -28,7 +29,7 @@ public static partial class StudioDialogs
     /// <summary>Where the help page is (written there when it is not, or when it is older than this one).</summary>
     public static string HelpPath()
     {
-        string name = Lang.English ? HelpFileNameEn : HelpFileName;
+        string name = Lang.Japanese ? HelpFileNameJa : Lang.English ? HelpFileNameEn : HelpFileName;
         string beside = Path.Combine(AppContext.BaseDirectory, name);
         if (File.Exists(beside)) return beside;
         string folder = EngineClient.SettingsFolder;
@@ -39,26 +40,31 @@ public static partial class StudioDialogs
     }
 
     /// <summary>Write the help page to `path` (left as it is when it already says the same): UserGuide.html is the
-    /// English page, any other name the Chinese one; a folder gets both (packaging: --write-help &lt;folder&gt;).</summary>
+    /// English page, ユーザーガイド.html the Japanese one, any other name the Chinese one; a folder gets all three
+    /// (packaging: --write-help &lt;folder&gt;).</summary>
     public static void WriteHelp(string path)
     {
         if (Directory.Exists(path))
         {
             WriteHelp(Path.Combine(path, HelpFileName));
             WriteHelp(Path.Combine(path, HelpFileNameEn));
+            WriteHelp(Path.Combine(path, HelpFileNameJa));
             return;
         }
-        bool english = string.Equals(Path.GetFileName(path), HelpFileNameEn, StringComparison.OrdinalIgnoreCase);
-        byte[] bytes = new UTF8Encoding(false).GetBytes((english ? HelpHtmlEn : HelpHtml).Replace("\r\n", "\n"));
+        string file = Path.GetFileName(path);
+        bool english = string.Equals(file, HelpFileNameEn, StringComparison.OrdinalIgnoreCase);
+        bool japanese = string.Equals(file, HelpFileNameJa, StringComparison.OrdinalIgnoreCase);
+        byte[] bytes = new UTF8Encoding(false).GetBytes((japanese ? HelpHtmlJa : english ? HelpHtmlEn : HelpHtml).Replace("\r\n", "\n"));
         if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) return;
         string tmp = path + ".tmp";
         File.WriteAllBytes(tmp, bytes);
         File.Move(tmp, path, overwrite: true);
     }
-    /// <summary>The help pages, made from the repository's README.zh-CN.md and README.md
-    /// (data/guide_zh.html, data/guide_en.html).</summary>
+    /// <summary>The help pages, made from the repository's README.zh-CN.md, README.md and README.ja.md
+    /// (data/guide_zh.html, data/guide_en.html, data/guide_ja.html).</summary>
     public static string HelpHtml => Guide("guide_zh.html");
     public static string HelpHtmlEn => Guide("guide_en.html");
+    public static string HelpHtmlJa => Guide("guide_ja.html");
 
     static string Guide(string name)
     {

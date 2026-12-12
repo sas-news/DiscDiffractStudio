@@ -2410,7 +2410,7 @@ def _laid_note(arrow, side):
         text = f"人物在盘上是正立的：{lamp}，看的时候上下慢慢俯仰盘面。"
     else:
         text = f"人物横躺在盘上：看的时候先把盘{turn_words(net)}，让人物头朝上；{lamp}，再上下慢慢俯仰盘面。"
-    return text if side > 0 else text + LAID_FLIP_HINT
+    return lang.t(text if side > 0 else text + LAID_FLIP_HINT)
 
 
 def view_note(preset, c, arrow, laid=0, why=True):
@@ -2439,7 +2439,7 @@ def view_note(preset, c, arrow, laid=0, why=True):
     # why=False: without the sentence on why it is not upright (hints: the row's own detail says it)
     if why and need is not None and need == kind and np.hypot(*c) >= 0.5 and view_kind(c, ARROW_UPRIGHT) != need:
         text += ("正着放在这里只能上下俯仰着看，" if need == "turn" else "正着放在这里是左右转着看，") + f"做不了{EFFECT_WORDS[preset]}。"
-    return text
+    return lang.t(text)
 
 
 ARROW_NAMES_EN = {"指向盘心": "toward the center", "背向盘心": "away from the center", "沿圆周": "along the circle",

@@ -1,0 +1,61 @@
+# Build the Japanese release of Disc Diffraction Studio, the same steps as README.md's "Build from source":
+#   the packaged Python engine (PyInstaller, --no-models: the window downloads the models when first needed),
+#   the self-contained win-x64 window (desktop/build.ps1 publish), the three user guides (--write-help),
+#   the licenses folder, the one-file portable program (desktop/build.ps1 portable) and the zipped folder.
+#
+#   powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 [-Version v1.0.1-ja.1] [-Out out]
+#
+# Needs Windows x64, Python 3.13 with requirements.txt built (PyInstaller, numpy, scipy, pillow, imageio-ffmpeg,
+# onnxruntime) and the .NET 10 SDK. The release is written to <Out>:
+#   DiscDiffractStudio-<Version>-portable.exe      one program, unpacked into %TEMP% on the first start
+#   DiscDiffractStudio-<Version>-win-x64.zip       the same folder as is, with the engine next to the program
+param([string]$Version = "v1.0.1-ja.1", [string]$Out = "out")
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $root
+$python = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
+$dotnet = if ($env:HOLO_DOTNET) { $env:HOLO_DOTNET } else { 'dotnet' }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+$env:HOLO_DOTNET = $dotnet
+
+Write-Host "== 1/6 engine: PyInstaller, one folder, no models =="
+& $python scripts/build_engine.py --check --no-models
+if ($LASTEXITCODE) { throw "build_engine.py failed ($LASTEXITCODE)" }
+
+Write-Host "== 2/6 window: self-contained win-x64 folder =="
+& powershell -ExecutionPolicy Bypass -File desktop/build.ps1 publish
+if ($LASTEXITCODE) { throw "publish failed ($LASTEXITCODE)" }
+
+$dist = Join-Path $root 'dist/DiscDiffractStudio'
+if (-not (Test-Path (Join-Path $dist 'DiscDiffractStudio.exe'))) { throw "no window in $dist" }
+if (-not (Test-Path (Join-Path $dist 'engine/DiscDiffractStudioEngine.exe'))) { throw "no engine in $dist" }
+
+Write-Host "== 3/6 guides: --write-help (使用说明.html, UserGuide.html, ユーザーガイド.html) =="
+& (Join-Path $dist 'DiscDiffractStudio.exe') --write-help $dist
+if ($LASTEXITCODE) { throw "write-help failed ($LASTEXITCODE)" }
+
+Write-Host "== 4/6 licenses =="
+& $python scripts/collect_licenses.py $dist
+if ($LASTEXITCODE) { throw "collect_licenses.py failed ($LASTEXITCODE)" }
+
+Write-Host "== 5/6 portable one-file program =="
+& powershell -ExecutionPolicy Bypass -File desktop/build.ps1 portable
+if ($LASTEXITCODE) { throw "portable failed ($LASTEXITCODE)" }
+
+$portable = Join-Path $root 'dist/DiscDiffractStudio-portable/DiscDiffractStudio.exe'
+if (-not (Test-Path $portable)) { throw "no portable program" }
+
+Write-Host "== 6/6 zip and copy to $Out =="
+$outDir = Join-Path $root $Out
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$name = "DiscDiffractStudio-$Version-win-x64"
+$stage = Join-Path $outDir $name
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+Copy-Item $dist $stage -Recurse -Force
+$zip = Join-Path $outDir "$name.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
+Copy-Item $portable (Join-Path $outDir "$name-portable.exe") -Force
+Get-ChildItem $outDir | Format-Table Name, @{N = 'MB'; E = { [math]::Round($_.Length / 1MB, 1) } }
+Write-Host "done: $outDir"

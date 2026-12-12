@@ -723,7 +723,7 @@ internal static class MaterialText
 
     // (a 3D model has no picture size: the engine says 1×1)
     public static string Info(MaterialRef m) => m.Kind == "model" ? Lang.T(Kind(m.Kind))
-        : $"{Lang.T(Kind(m.Kind))} · " + (m.Frames > 1 ? Lang.English ? $"{m.Frames} frames · " : $"{m.Frames} 帧 · " : "") + $"{m.Width}×{m.Height}";
+        : $"{Lang.T(Kind(m.Kind))} · " + (m.Frames > 1 ? Lang.English ? $"{m.Frames} frames · " : Lang.Japanese ? $"{m.Frames} フレーム · " : $"{m.Frames} 帧 · " : "") + $"{m.Width}×{m.Height}";
 
     /// <summary>Editor._add_material: the name of a source (a file or folder: its name; a list: the first and how many).</summary>
     public static string NameOf(JsonNode source)

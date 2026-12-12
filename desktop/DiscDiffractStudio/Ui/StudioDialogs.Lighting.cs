@@ -193,13 +193,13 @@ internal sealed class LightingDialog : DialogForm
         fixedRadio = Radio("固定在模型上");
         modeNote = DialogLayout.Muted("", bottom: 0);
         modeNote.Margin = new Padding(8, 6, 0, 0);
-        var modeRow = Flow(DialogLayout.RowLabel("光照方式", Lang.English ? 120 : 76), cameraRadio, fixedRadio, modeNote);
+        var modeRow = Flow(DialogLayout.RowLabel("光照方式", Lang.English || Lang.Japanese ? 120 : 76), cameraRadio, fixedRadio, modeNote);
 
         view = new ModelViewport { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 4) };
         preview = new LightingPreview { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         var previewCaption = DialogLayout.Muted("要刻到盘上的中间视角", bottom: 2);
 
-        lampWord = DialogLayout.RowLabel("灯", Lang.English ? 120 : 76);
+        lampWord = DialogLayout.RowLabel("灯", Lang.English || Lang.Japanese ? 120 : 76);
         lampRow = Flow(lampWord);
         addButton = DialogLayout.Button("加一盏", AddLamp);
         removeButton = DialogLayout.Button("删掉这盏", RemoveLamp);
@@ -209,13 +209,13 @@ internal sealed class LightingDialog : DialogForm
         azBox = new NumberBox(-180, 180, 1, 5) { Width = 82, Margin = new Padding(2, 6, 2, 4) };
         elBox = new NumberBox(-90, 90, 1, 5) { Width = 82, Margin = new Padding(2, 6, 2, 4) };
         powerBox = new NumberBox(0, 20, 2, 0.1m) { Width = 82, Margin = new Padding(2, 6, 2, 4) };
-        var lampNumbers = Flow(DialogLayout.RowLabel("这盏灯", Lang.English ? 120 : 76), Between("水平角"), azBox, Degree(), Between("仰角"), elBox, Degree(),
+        var lampNumbers = Flow(DialogLayout.RowLabel("这盏灯", Lang.English || Lang.Japanese ? 120 : 76), Between("水平角"), azBox, Degree(), Between("仰角"), elBox, Degree(),
                                Between("亮度"), powerBox);
         ambientBox = new NumberBox(0, 3, 2, 0.05m) { Width = 82, Margin = new Padding(2, 6, 2, 4) };
         sideBox = new CheckBox { Text = "背光面亮度自己定", AutoSize = true, Margin = new Padding(18, 9, 2, 0) };
         sideValue = new NumberBox(0, 1, 2, 0.05m) { Width = 82, Margin = new Padding(2, 6, 2, 4) };
         shadowsBox = new CheckBox { Text = "投影", AutoSize = true, Margin = new Padding(18, 9, 2, 0) };
-        var overall = Flow(DialogLayout.RowLabel("整体", Lang.English ? 120 : 76), Between("环境光"), ambientBox, sideBox, sideValue, shadowsBox);
+        var overall = Flow(DialogLayout.RowLabel("整体", Lang.English || Lang.Japanese ? 120 : 76), Between("环境光"), ambientBox, sideBox, sideValue, shadowsBox);
         var sideNote = DialogLayout.Muted("背光面亮度：背光处有受光处的几成亮，0 到 1；只对“贴图原色两档明暗”和“白灰黑三档”起作用（别的画法下灰着），不勾时按材质自己算，最多 0.8。投影：被挡住的地方照不到灯。", bottom: 2);
         status = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 4, 0, 2) };
 

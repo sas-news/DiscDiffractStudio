@@ -5,16 +5,20 @@ using System.Text.RegularExpressions;
 
 namespace DiscDiffractStudio.Ui;
 
-/// <summary>The window in English or in Chinese. The program's texts are written in Chinese; in English every text is
-/// looked up where it is shown (labels, buttons, menus, combo boxes, tool tips, message boxes, what is drawn on the
-/// canvas, what the engine says) in the catalogue data/lang_en.json (embedded; its sentences are collected from the
-/// sources, interpolations as {0}, {1}, ...). A text that is not in it whole is translated
-/// sentence by sentence; what fills a placeholder is translated in turn. A user's own names and paths stay as they are.
-/// The engine's reports are translated the same way on its side (dvdgrating/lang.py, the same catalogue).</summary>
+/// <summary>The window in Chinese, English or Japanese. The program's texts are written in Chinese; in English or
+/// Japanese every text is looked up where it is shown (labels, buttons, menus, combo boxes, tool tips, message boxes,
+/// what is drawn on the canvas, what the engine says) in the catalogue data/lang_en.json or data/lang_ja.json
+/// (embedded; its sentences are collected from the sources, interpolations as {0}, {1}, ...). A text that is not in it
+/// whole is translated sentence by sentence; what fills a placeholder is translated in turn. A user's own names and
+/// paths stay as they are. The engine's reports are translated the same way on its side (dvdgrating/lang.py, the same
+/// catalogues).</summary>
 public static class Lang
 {
-    public static bool English { get; private set; }
-    public static string Code => English ? "en" : "zh";
+    /// <summary>The language in use: "zh" (the program's own), "en" or "ja".</summary>
+    public static string Target { get; private set; } = "zh";
+    public static bool English => Target == "en";
+    public static bool Japanese => Target == "ja";
+    public static string Code => Target;
 
     sealed record Pattern(Regex Re, string En, string Key, int Weight);
 
@@ -23,27 +27,46 @@ public static class Lang
     static readonly Dictionary<string, string> cache = new(StringComparer.Ordinal);
     static readonly object gate = new();
     static readonly Regex Cjk = new(@"[　-〿㐀-鿿＀-￯]", RegexOptions.Compiled);
+    static readonly Regex Kana = new(@"[\u3040-\u30ff]", RegexOptions.Compiled);
     static readonly Regex Hole = new(@"\{(\d+)(?:[,:][^{}]*)?\}", RegexOptions.Compiled);
 
     /// <summary>Texts that had Chinese left after translation (to find what the catalogue still lacks).</summary>
     public static readonly HashSet<string> Missing = new(StringComparer.Ordinal);
 
-    public static bool HasChinese(string? s) => s is not null && Cjk.IsMatch(s);
+    /// <summary>Still the Chinese source (a Japanese text holds kana, so it does not count as Chinese even though it is
+    /// written with kanji too).</summary>
+    public static bool HasChinese(string? s) => s is not null && Cjk.IsMatch(s) && !(Japanese && Kana.IsMatch(s));
 
-    /// <summary>Switch the language ("en" or "zh") for this run.</summary>
+    /// <summary>How much Chinese is left in a text (used to choose the best of several translations).</summary>
+    static int Residual(string s) => HasChinese(s) ? Cjk.Matches(s).Count : 0;
+
+    /// <summary>What joins two translated pieces: a space in English, nothing in Japanese.</summary>
+    static string Sep => Japanese ? "" : " ";
+
+    /// <summary>Switch the language ("en", "ja" or "zh") for this run.</summary>
     public static void Use(string code)
     {
         lock (gate)
         {
-            English = code == "en";
-            cache.Clear();
-            if (English && exact.Count == 0) Load();
+            string target = code is "en" or "ja" ? code : "zh";
+            if (target != Target)
+            {
+                Target = target;
+                exact.Clear();
+                patterns.Clear();
+                cache.Clear();
+                loaded = false;
+            }
+            if (target != "zh" && !loaded) Load();
         }
     }
 
+    static bool loaded;
+
     static void Load()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("lang_en.json");
+        loaded = true;
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(Japanese ? "lang_ja.json" : "lang_en.json");
         if (stream is null) return;
         var map = JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? [];
         foreach (var (zh, en) in map)
@@ -83,7 +106,7 @@ public static class Lang
     public static string T(string? s)
     {
         if (s is null) return "";
-        if (!English || !HasChinese(s)) return s;
+        if (Target == "zh" || !HasChinese(s)) return s;
         lock (gate)
         {
             if (cache.TryGetValue(s, out var hit)) return hit;
@@ -91,11 +114,11 @@ public static class Lang
         string result = Whole(s, 0) ?? Sentences(s);
         // a template whose placeholder spans sentences ("正着放。看的时候{0}。" over two sentences) only when the
         // sentences one by one leave more Chinese
-        if (HasChinese(result) && Whole(s, 0, loose: true) is { } wide && Cjk.Matches(wide).Count < Cjk.Matches(result).Count) result = wide;
+        if (HasChinese(result) && Whole(s, 0, loose: true) is { } wide && Residual(wide) < Residual(result)) result = wide;
         if (HasChinese(result))                                                 // a line put together from pieces
         {
             string joined = string.Concat(Regex.Split(s, @"(?<=\n)").Where(l => l.Length > 0).Select(LineJoined));
-            if (Cjk.Matches(joined).Count < Cjk.Matches(result).Count) result = joined;
+            if (Residual(joined) < Residual(result)) result = joined;
         }
         result = Tidy(result);
         lock (gate)
@@ -122,9 +145,9 @@ public static class Lang
             if ((a > 0 || b < s.Length - 1) && exact.TryGetValue(s[a..(b + 1)], out en)) return s[..a] + en + s[(b + 1)..];
         }
         if (depth > 3) return null;
-        // in quotation marks (“…”): the inside, quoted the English way
+        // in quotation marks (“…”): the inside, quoted the way the language does (English ", Japanese 「」)
         if (s.Length > 2 && s[0] == '“' && s[^1] == '”' && s.IndexOf('“', 1) < 0)
-            return Whole(s[1..^1], depth + 1) is { } q ? "\"" + q + "\"" : null;
+            return Whole(s[1..^1], depth + 1) is { } q ? (Japanese ? "「" + q + "」" : "\"" + q + "\"") : null;
         // a template behind leading spaces or line breaks (an indented line)
         if (trimmed.Length > 0 && trimmed.Length != s.Length && s.TrimEnd().Length == s.Length)
             return Whole(trimmed, depth + 1) is { } w ? s[..(s.Length - s.TrimStart().Length)] + w : null;
@@ -155,7 +178,7 @@ public static class Lang
         if (v.Contains('、'))                                    // a list ("上下错开约0.21毫米、边上转动约0.30毫米"): item by item
         {
             var items = v.Split('、').Select(x => HasChinese(x) ? Whole(x, depth + 1) : x).ToList();
-            if (items.All(x => x is not null && !HasChinese(x))) return string.Join(", ", items);
+            if (items.All(x => x is not null && !HasChinese(x))) return string.Join(Japanese ? "、" : ", ", items);
         }
         string en = Whole(v, depth) ?? (depth < 3 ? Sentences(v) : v);
         if (!HasChinese(en) || en != v) return en;             // translated (a name or a path may keep its Chinese)
@@ -196,7 +219,7 @@ public static class Lang
                 string end = piece[body.Length..];
                 en = body.Length > 0 ? (Whole(body, 1) ?? Split(body, level + 1)) + end : end;
             }
-            if (sb.Length > 0 && sb[^1] != '\n' && sb[^1] != ' ' && !en.StartsWith('\n')) sb.Append(' ');
+            if (!Japanese && sb.Length > 0 && sb[^1] != '\n' && sb[^1] != ' ' && !en.StartsWith('\n')) sb.Append(' ');
             sb.Append(en);
         }
         return sb.ToString();
@@ -213,8 +236,9 @@ public static class Lang
             string? ea = Whole(a, 1) ?? Whole(a[..^1], 1);
             if (ea is null && !HasChinese(a[..^1])) ea = a[..^1];          // a name or a number before the colon ("A：...")
             if (ea is null) continue;
-            if (!ea.EndsWith(':') && !ea.EndsWith(',') && Whole(a, 1) is null) ea += sep == '：' ? ":" : ",";
-            return ea + " " + (Whole(b, 1) ?? Sentences(b));
+            if (!ea.EndsWith(':') && !ea.EndsWith(',') && !ea.EndsWith('：') && !ea.EndsWith('、') && Whole(a, 1) is null)
+                ea += sep == '：' ? (Japanese ? "：" : ":") : (Japanese ? "、" : ",");
+            return ea + Sep + (Whole(b, 1) ?? Sentences(b));
         }
         // clause by clause at every comma, then item by item in a list ("上下错开约0.21毫米、边上转动约0.30毫米")
         foreach (char sep in new[] { '，', '、' })
@@ -222,7 +246,7 @@ public static class Lang
             var parts = s.Split(sep);
             if (parts.Length <= 1) continue;
             var ens = parts.Select(p => p.Length == 0 ? p : Whole(p, 1) ?? p).ToList();
-            if (ens.Where((e, k) => e != parts[k]).Any()) return string.Join(", ", ens);
+            if (ens.Where((e, k) => e != parts[k]).Any()) return string.Join(Japanese ? "、" : ", ", ens);
         }
         return s;
     }
@@ -240,7 +264,7 @@ public static class Lang
         string std = Whole(line, 0) ?? Sentences(line);
         if (!HasChinese(std) || core.Length == 0) return std;
         string j = Joined(core) + line[core.Length..];
-        return Cjk.Matches(j).Count < Cjk.Matches(std).Count ? j : std;
+        return Residual(j) < Residual(std) ? j : std;
     }
 
     static string Joined(string s)
@@ -269,7 +293,7 @@ public static class Lang
                     en = mark + (body.Length > 0 ? Whole(body, 1) ?? Sentences(body) : "");
                 }
             }
-            if (sb.Length > 0 && ".!?".Contains(sb[^1]) && en.Length > 0 && en[0] != ' ' && en[0] != '\n') sb.Append(' ');
+            if (!Japanese && sb.Length > 0 && ".!?".Contains(sb[^1]) && en.Length > 0 && en[0] != ' ' && en[0] != '\n') sb.Append(' ');
             sb.Append(en);
         }
         return sb.ToString();
@@ -281,13 +305,22 @@ public static class Lang
         ("、", ", "), ("“", "\""), ("”", "\""), ("‘", "'"), ("’", "'"), ("《", "\""), ("》", "\""), ("～", "~"), ("　", " "),
         ("【", "["), ("】", "]"), ("．", "."), ("／", "/"), ("＋", "+"), ("－", "-"), ("％", "%"), ("＝", "="), ("·", "·"),
     ];
+    static readonly (string Zh, string Ja)[] JapanesePunctuation =
+        [("，", "、"), ("；", "、"), ("．", "。"), ("‘", "「"), ("’", "」"), ("～", "〜"), ("　", " ")];
     static readonly Regex Spaces = new(@"[ ]{2,}", RegexOptions.Compiled);
     static readonly Regex SpaceBeforePunct = new(@" +([.,:;!?)])", RegexOptions.Compiled);
 
-    /// <summary>Full-width punctuation left by values (lists like 1、2、3) made ASCII; spaces tidied.</summary>
+    /// <summary>Full-width punctuation left by values (lists like 1、2、3) made ASCII; spaces tidied. In Japanese the
+    /// Chinese marks become the Japanese ones instead (and 。！？（） are already right).</summary>
     static string Tidy(string s)
     {
-        if (!Cjk.IsMatch(s)) return s;
+        if (!HasChinese(s)) return s;
+        if (Japanese)
+        {
+            foreach (var (zh, ja) in JapanesePunctuation) s = s.Replace(zh, ja, StringComparison.Ordinal);
+            s = Spaces.Replace(s, " ");
+            return s.Replace(" \n", "\n").TrimEnd(' ');
+        }
         foreach (var (zh, en) in Punctuation) s = s.Replace(zh, en, StringComparison.Ordinal);
         s = SpaceBeforePunct.Replace(Spaces.Replace(s, " "), "$1");
         return s.Replace(" \n", "\n").TrimEnd(' ');
@@ -299,7 +332,7 @@ public static class Lang
     /// number fields hold typed input: they are left alone.</summary>
     public static void Attach(Control root)
     {
-        if (!English) return;
+        if (Target == "zh") return;
         Hook(root);
     }
 
@@ -392,7 +425,7 @@ public static class Lang
     /// <summary>A file dialog's title and filter in the language in use.</summary>
     public static void Fix(CommonDialog dialog)
     {
-        if (!English || dialog is not FileDialog f) return;
+        if (Target == "zh" || dialog is not FileDialog f) return;
         f.Title = T(f.Title);
         f.Filter = T(f.Filter);
     }

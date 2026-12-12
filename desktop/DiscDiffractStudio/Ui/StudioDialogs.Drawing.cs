@@ -81,7 +81,7 @@ public sealed record ModelDrawing(string Tone, string Line)
 /// <summary>The 选画法 window.</summary>
 internal sealed class DrawingDialog : DialogForm
 {
-    static int CaptionWidth => Lang.English ? 96 : 52;
+    static int CaptionWidth => Lang.English || Lang.Japanese ? 96 : 52;
 
     readonly IStudioHost host;
     readonly int index;

@@ -280,7 +280,7 @@ public sealed class HoloDocument
     {
         var used = Enumerable.Range(0, Count).Select(Name).ToHashSet(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(wanted) && !used.Contains(wanted)) return wanted;
-        string stem = Ui.Lang.English ? "Picture " : "图";
+        string stem = Ui.Lang.Japanese ? "画像" : Ui.Lang.English ? "Picture " : "图";
         for (int k = 1; ; k++)
             if (!used.Contains(stem + k)) return stem + k;
     }

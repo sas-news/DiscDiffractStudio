@@ -30,9 +30,11 @@
     <Content Include="$(PortableFrom)\LICENSE;$(PortableFrom)\THIRD-PARTY-NOTICES.md;$(PortableFrom)\*.html" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <!-- the English texts of the window and the user guide -->
+    <!-- the English and Japanese texts of the window and the user guides -->
     <EmbeddedResource Include="..\..\data\lang_en.json" LogicalName="lang_en.json" />
+    <EmbeddedResource Include="..\..\data\lang_ja.json" LogicalName="lang_ja.json" />
     <EmbeddedResource Include="..\..\data\guide_zh.html" LogicalName="guide_zh.html" />
     <EmbeddedResource Include="..\..\data\guide_en.html" LogicalName="guide_en.html" />
+    <EmbeddedResource Include="..\..\data\guide_ja.html" LogicalName="guide_ja.html" />
   </ItemGroup>
 </Project>

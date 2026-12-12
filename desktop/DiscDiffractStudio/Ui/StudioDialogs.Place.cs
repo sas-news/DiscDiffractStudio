@@ -43,7 +43,7 @@ internal sealed class PlaceDialog : DialogForm
         ("none", "不做"), ("auto", "自动：上部不动"), ("auto:middle", "自动：中部不动"), ("auto:bottom", "自动：下部不动"),
         ("auto:whole", "自动：整幅对得最齐"), ("mm", "每帧固定平移"),
     ];
-    static int CaptionWidth => Lang.English ? 140 : 78;           // the English captions are longer ("Picture orientation")
+    static int CaptionWidth => Lang.English || Lang.Japanese ? 140 : 78;           // the English captions are longer ("Picture orientation")
     const double FarthestDrop = 62.0;                    // mm from the hub: dropped further out is no drop point
 
     readonly IStudioHost host;
@@ -95,7 +95,7 @@ internal sealed class PlaceDialog : DialogForm
 
     public int? Added { get; private set; }
 
-    public PlaceDialog(IStudioHost host, MaterialRef material, PointF? atMm) : base("放到盘上", Lang.English ? 740 : 660, 600)
+    public PlaceDialog(IStudioHost host, MaterialRef material, PointF? atMm) : base("放到盘上", Lang.English || Lang.Japanese ? 740 : 660, 600)
     {
         this.host = host;
         m = material;
@@ -977,11 +977,12 @@ internal sealed class PlaceDialog : DialogForm
             string name = Reply.S((objects is not null && index >= 0 && index < objects.Count ? objects[index] as JsonObject : null)?["name"]) ?? HoloDocument.Letter(index);
             // what was placed and how to look at it, then what the engine did besides (e.g. brightened it)
             string said = Reply.S(r["notice"]) ?? "";
-            // in English each sentence is translated on its own: the engine's viewing note is English already, and glued
-            // to a Chinese notice the whole could not be matched
-            string notice = Lang.English
-                ? string.Join(" ", new[] { $"放上了 {name}。", viewText, said }.Where(s => s.Length > 0).Select(s => Lang.T(s).Trim()))
-                : $"放上了 {name}。" + viewText + said;
+            // outside Chinese each sentence is translated on its own: the engine's viewing note is in that language
+            // already, and glued to a Chinese notice the whole could not be matched
+            string notice = Lang.Target == "zh"
+                ? $"放上了 {name}。" + viewText + said
+                : string.Join(Lang.Japanese ? "" : " ", new[] { $"放上了 {name}。", viewText, said }
+                    .Where(s => s.Length > 0).Select(s => Lang.T(s).Trim()));
             host.Settings.LastTurn[sourceKey] = turn;
             if (p == "float") host.Settings.UsedFloat = true;
             host.Settings.Save();

@@ -1,0 +1,64 @@
+# Disc Diffraction Studio 日本語版
+
+**Disc Diffraction Studio** は、普通の DVD-R のデータ面に「回折格子」として画像を書き込み、ディスクを傾けたり回したりして
+立体画像やアニメーションを裸眼で見るための Windows アプリです。これは
+[Neo-626/DiscDiffractStudio](https://github.com/Neo-626/DiscDiffractStudio)（GPL-3.0-or-later）のフォークで、
+画面表示・エンジンのレポート・ユーザーガイドを日本語化したテストビルドです。
+
+## ダウンロード
+
+| ファイル | 内容 |
+|---|---|
+| `DiscDiffractStudio-v1.0.1-ja.1-portable.exe` | **これ 1 つで動きます（おすすめ）**。初回起動時に `%TEMP%\.net\DiscDiffractStudio` へ展開されます |
+| `DiscDiffractStudio-v1.0.1-ja.1-win-x64.zip` | 展開して `DiscDiffractStudio.exe` を実行する通常版。エンジン一式が入っています |
+
+Windows x64 用です（.NET のインストールは不要。ランタイム同梱）。
+
+## 起動と日本語化について
+
+1. ダウンロードした `...-portable.exe` をダブルクリックします。
+2. 初回起動時に言語選択ダイアログが出ます。**「日本語」が最初から選ばれています**ので、そのまま「続ける」を押してください。
+   （English / 简体中文 にも切り替えられます。設定は `%APPDATA%\DiscDiffractStudio\settings.json` に保存されます）
+3. あとから変えたいときは、メニューの **ヘルプ → 言語 / Language…** で変更できます（次回起動時に反映）。
+
+日本語化した範囲:
+
+- 画面のラベル・ボタン・メニュー・ツールチップ・メッセージボックス・ステータスバー（実行時翻訳カタログ `data/lang_ja.json`、全 2175 項目）
+- エンジンが書き出すレポート（レイアウト／チェックレポート、光の当て方の説明など）
+- ユーザーガイド（ヘルプ → 使用説明、ブラウザで開きます）
+
+## このテストビルドの注意
+
+- **GPU (CUDA) なしの CPU 版エンジン**です。動作はしますが、ISO 生成や 3D モデル、人物の浮き出しなどは上流の
+  リリース（`onnxruntime-gpu` + CuPy 同梱）より遅くなります。ディスクへの書き込み自体は同じです。
+- 切り抜き／深度推定モデル（合計で数 GB）は同梱していません。該当機能を初めて使うときに、アプリが
+  ダウンロードしてインストールします（上流と同じ動作）。
+- 書き込みは **DVD-R などの書き込み可能ディスク**と対応ドライブが必要です。まずは DiscImageStudio で
+  ディスクのキャリブレーションを行ってください（上流の手順と同じ）。
+- 書き込みはディスクを消費します。大事なデータは必ず別に保管し、テスト用のディスクで試してください。
+- ガイド内の図・スクリーンショットは上流の英語版を流用しています（画面の文字は日本語版では日本語になります）。
+
+## ビルド
+
+GitHub Actions の `Build Japanese release` ワークフロー（`.github/workflows/build-ja-release.yml`）でビルドします。
+手元の Windows でビルドする場合:
+
+```bat
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1 -Version v1.0.1-ja.1
+```
+
+`out\` に portable exe と zip ができます。
+
+## ライセンスとクレジット
+
+- 本アプリケーションは GNU General Public License v3.0 or later（[LICENSE](LICENSE)）です。
+- 上流: [Neo-626/DiscDiffractStudio](https://github.com/Neo-626/DiscDiffractStudio)
+- DiscImageStudio（EFMPlus エンコード、書き込み、キャリブレーションの基盤）:
+  [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio)
+- 同梱コンポーネントのライセンスは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) と、リリースに含まれる
+  `licenses\` フォルダにあります。
+
+このプログラムはディスクに書き込みます。無保証です（ライセンスを参照）。空のディスクを使い、
+キャリブレーションを確認し、大事なものは自分の手元にも控えを残してください。

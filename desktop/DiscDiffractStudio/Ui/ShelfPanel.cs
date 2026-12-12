@@ -48,7 +48,7 @@ public sealed class ShelfPanel : UserControl
         BackColor = Theme.Card;
         Padding = new Padding(12, 10, 12, 8);
         var title = new Label { Text = "素材", Font = Theme.Bold, Dock = DockStyle.Top, AutoSize = false, Height = 24, ForeColor = Theme.SectionText };
-        var hint = new Label { Text = "拖到盘面上放置，或双击放到空位。", Dock = DockStyle.Top, AutoSize = false, Height = Lang.English ? 40 : 22, ForeColor = Theme.Muted };
+        var hint = new Label { Text = "拖到盘面上放置，或双击放到空位。", Dock = DockStyle.Top, AutoSize = false, Height = Lang.English || Lang.Japanese ? 40 : 22, ForeColor = Theme.Muted };
         list = new ShelfList(this) { Dock = DockStyle.Fill };
         empty = new Label
         {

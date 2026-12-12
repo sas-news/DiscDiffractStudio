@@ -1,10 +1,11 @@
-"""The engine's reports in the window's language (HOLO_LANG=en, set by the window when it starts the engine).
+"""The engine's reports in the window's language (HOLO_LANG=en or ja, set by the window when it starts the engine;
+unset or zh: Chinese).
 
-The texts are written in Chinese; in English the reports written next to an exported ISO (the layout and the check
-reports) are translated line by line with the catalogue data/lang_en.json, the same way the window translates what
-it shows (desktop/DiscDiffractStudio/Ui/Lang.cs): a line found whole, or as one of the catalogue's templates (an
-interpolation of the sources is a {0}, {1}, ... in it), else sentence by sentence; what fills a placeholder is
-translated in turn. Names and paths stay as they are.
+The texts are written in Chinese; in English or Japanese the reports written next to an exported ISO (the layout and
+the check reports) are translated line by line with the catalogue data/lang_en.json or data/lang_ja.json, the same way
+the window translates what it shows (desktop/DiscDiffractStudio/Ui/Lang.cs): a line found whole, or as one of the
+catalogue's templates (an interpolation of the sources is a {0}, {1}, ... in it), else sentence by sentence; what
+fills a placeholder is translated in turn. Names and paths stay as they are.
 """
 import json
 import os
@@ -12,19 +13,53 @@ import re
 import sys
 
 CJK = re.compile(r"[　-〿㐀-鿿＀-￯]")
+KANA = re.compile(r"[\u3040-\u30ff]")
 HOLE = re.compile(r"\{(\d+)(?:[,:][^{}]*)?\}")
 _exact, _patterns, _cache = {}, [], {}
 _loaded = False
 
 
+def target():
+    """The language the window asked for: "zh", "en" or "ja" (HOLO_LANG; anything else is Chinese)."""
+    code = (os.environ.get("HOLO_LANG") or "zh").strip().lower()
+    return code if code in ("en", "ja") else "zh"
+
+
 def english():
-    return os.environ.get("HOLO_LANG", "zh") == "en"
+    return target() == "en"
+
+
+def japanese():
+    return target() == "ja"
+
+
+def localized():
+    return target() != "zh"
+
+
+def has_chinese(s):
+    """True while a text is still the Chinese source. A Japanese text holds kana, so it does not count as Chinese
+    even though it is written with kanji too."""
+    if not CJK.search(s):
+        return False
+    return not (japanese() and KANA.search(s))
+
+
+def _sep():
+    """What joins two translated pieces: a space in English, nothing in Japanese."""
+    return "" if japanese() else " "
+
+
+def _residual(s):
+    """How much Chinese is left in a text (used to choose the best of several translations)."""
+    return 0 if not has_chinese(s) else len(CJK.findall(s))
 
 
 def _catalogue_path():
     here = getattr(sys, "_MEIPASS", None)
+    name = "lang_%s.json" % target()
     for base in ([here] if here else []) + [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]:
-        p = os.path.join(base, "data", "lang_en.json")
+        p = os.path.join(base, "data", name)
         if os.path.exists(p):
             return p
     return None
@@ -107,16 +142,16 @@ def _whole(s, depth, loose=False):
 
 
 def _value(v, depth):
-    if not CJK.search(v):
+    if not has_chinese(v):
         return v
     if "、" in v:                                           # a list of known items: item by item
         items = [(_whole(x, depth + 1) if CJK.search(x) else x) for x in v.split("、")]
-        if all(x is not None and not CJK.search(x) for x in items):
-            return ", ".join(items)
+        if all(x is not None and not has_chinese(x) for x in items):
+            return ("、" if japanese() else ", ").join(items)
     en = _whole(v, depth)
     if en is None:
         en = _sentences(v) if depth < 3 else v
-    if not CJK.search(en) or en != v:                       # translated (a name or a path may keep its Chinese)
+    if not has_chinese(en) or en != v:                      # translated (a name or a path may keep its Chinese)
         return en
     words = v.split(" ")
     return " ".join((_whole(w, depth + 1) or w) if CJK.search(w) else w for w in words) if len(words) > 1 else en
@@ -133,15 +168,15 @@ def _clauses(s):
             ea = a[:-1]
         if ea is None:
             continue
-        if not ea.endswith((":", ",")) and _whole(a, 1) is None:
-            ea += ":" if sep == "：" else ","
-        return ea + " " + (_whole(b, 1) or _sentences(b))
+        if not ea.endswith((":", ",", "：", "、")) and _whole(a, 1) is None:
+            ea += ("：" if japanese() else ":") if sep == "：" else ("、" if japanese() else ",")
+        return ea + _sep() + (_whole(b, 1) or _sentences(b))
     for sep in ("，", "、"):                   # clause by clause at every comma, then item by item in a list
         parts = s.split(sep)
         if len(parts) > 1:
             ens = [(_whole(p, 1) or p) if p else p for p in parts]
             if any(e != p for e, p in zip(ens, parts)):
-                return ", ".join(ens)
+                return ("、" if japanese() else ", ").join(ens)
     return s
 
 
@@ -176,7 +211,7 @@ def _sentences(s, level=0):
             end = piece[len(body):]
             en = ((_whole(body, 1) or _sentences(body, level + 1)) + end) if body else end
         if out and not out.endswith(("\n", " ")) and not en.startswith("\n"):
-            out += " "
+            out += _sep()
         out += en
     return out
 
@@ -198,7 +233,7 @@ def _joined(s):
             if i == 0 and j == len(pieces) - 1:
                 continue                                    # the whole line: already tried
             en = _whole("".join(pieces[i:j + 1]), 1)
-            if en is not None and not CJK.search(en):         # a template half filled with Chinese is no match
+            if en is not None and not has_chinese(en):        # a template half filled with Chinese is no match
                 i = j + 1
                 break
             en = None
@@ -210,7 +245,7 @@ def _joined(s):
                 mark = piece[0] if piece[0] in _JOIN_MARKS else ""
                 body = piece[len(mark):]
                 en = mark + ((_whole(body, 1) or _sentences(body)) if body else "")
-        if out and out[-1] in ".!?" and en and en[0] not in " \n":
+        if not japanese() and out and out[-1] in ".!?" and en and en[0] not in " \n":
             out += " "
         out += en
     return out
@@ -219,10 +254,10 @@ def _joined(s):
 def _line_joined(line):
     core = line.rstrip("\n")
     std = _whole(line, 0) or _sentences(line)
-    if not CJK.search(std) or not core:
+    if not has_chinese(std) or not core:
         return std
     j = _joined(core) + line[len(core):]
-    return j if len(CJK.findall(j)) < len(CJK.findall(std)) else std
+    return j if _residual(j) < _residual(std) else std
 
 
 PUNCT = [("。", ". "), ("，", ", "), ("：", ": "), ("；", "; "), ("！", "! "), ("？", "? "), ("（", " ("), ("）", ") "),
@@ -230,8 +265,13 @@ PUNCT = [("。", ". "), ("，", ", "), ("：", ": "), ("；", "; "), ("！", "! 
 
 
 def _tidy(s):
-    if not CJK.search(s):
+    if not has_chinese(s):
         return s
+    if japanese():
+        for zh, ja in (("，", "、"), ("；", "、"), ("．", "。"), ("‘", "「"), ("’", "」"), ("　", " ")):
+            s = s.replace(zh, ja)
+        s = re.sub(r" {2,}", " ", s)
+        return s.replace(" \n", "\n").rstrip(" ")
     for zh, en in PUNCT:
         s = s.replace(zh, en)
     s = re.sub(r" {2,}", " ", s)
@@ -241,20 +281,20 @@ def _tidy(s):
 
 def t(s):
     """A text in the language of the window that started the engine (unchanged in Chinese)."""
-    if not s or not english() or not CJK.search(s):
+    if not s or not localized() or not has_chinese(s):
         return s
     if not _loaded:
         _load()
     if s in _cache:
         return _cache[s]
     out = _whole(s, 0) or _sentences(s)
-    if CJK.search(out):                                     # a template over several sentences only as the last resort
+    if has_chinese(out):                                    # a template over several sentences only as the last resort
         wide = _whole(s, 0, loose=True)
-        if wide is not None and len(CJK.findall(wide)) < len(CJK.findall(out)):
+        if wide is not None and _residual(wide) < _residual(out):
             out = wide
-    if CJK.search(out):                                     # a line put together from pieces
+    if has_chinese(out):                                    # a line put together from pieces
         joined = "".join(_line_joined(line) for line in re.split(r"(?<=\n)", s) if line)
-        if len(CJK.findall(joined)) < len(CJK.findall(out)):
+        if _residual(joined) < _residual(out):
             out = joined
     out = _tidy(out)
     _cache[s] = out
@@ -263,7 +303,7 @@ def t(s):
 
 def lines(text_lines):
     """A report's lines, each in the window's language (Markdown lines translated one by one; table rows cell by cell)."""
-    if not english():
+    if not localized():
         return list(text_lines)
     out = []
     for line in text_lines:

@@ -602,7 +602,7 @@ public static class Geo
         // an effect this arrow cannot give: the hint row (彩色动画要左右转着看, 这样放没有立体感, ...) says so with its button
         if (need is not null && need == kind && Hypot(cx, cy) >= 0.5 && KindOf(cx, cy, Upright) != need)
             text += (need == View.Turn ? "正着放在这里只能上下俯仰着看，" : "正着放在这里是左右转着看，") + $"做不了{EffectName(preset)}。";
-        return text;
+        return Ui.Lang.T(text);
     }
 
     /// <summary>presets._laid_note: a 3D model laid along the track (ModelArc.HeadSide) is stood up by turning
@@ -624,7 +624,7 @@ public static class Geo
         string lamp = side > 0 ? "手电放在人物头顶上方" : "手电放在人物脚下方";
         text = stands ? $"人物在盘上是正立的：{lamp}，看的时候上下慢慢俯仰盘面。"
                       : $"人物横躺在盘上：看的时候先把盘{DiscTurnWords(net)}，让人物头朝上；{lamp}，再上下慢慢俯仰盘面。";
-        return side > 0 ? text : text + LaidFlipHint;
+        return Ui.Lang.T(side > 0 ? text : text + LaidFlipHint);
     }
 
     /// <summary>presets.LAID_FLIP_HINT.</summary>
@@ -674,7 +674,7 @@ public static class Geo
             return $"{NeedWords(preset)}, so {howEn}.";
         }
         string how = Off(turn, 0.0) < 0.05 ? "正放" : ArrowName(cx, cy, arrow) ?? $"箭头 {Py.Fixed(arrow, 1)}°";
-        return $"{NeedWords(preset)}：观看方向改成了{how}。";                  // how to turn the disc: in the view note
+        return Ui.Lang.T($"{NeedWords(preset)}：观看方向改成了{how}。");        // how to turn the disc: in the view note
     }
 
     /// <summary>What an effect needs, said plainly ("彩色动画要左右转着看").</summary>
@@ -705,7 +705,7 @@ public static class Geo
         {
             if (preset is "animation" or "single" && now != was)
                 return (after, Ui.Lang.English ? $"{name} was moved here and is now viewed by {(now == View.Turn ? "turning the disc left and right" : "tilting the disc up and down")}."
-                                               : $"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。");
+                                               : Ui.Lang.T($"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。"));
             return (after, null);
         }
         if (now == need) return (after, null);
@@ -713,7 +713,7 @@ public static class Geo
         double a = ArrowFor(preset, after.CX, after.CY, after.Arrow, before.CX, before.CY);
         var f = after.With(turn: Wrap360(Py.Round(a, 1) - Upright));
         return (f, Ui.Lang.English ? $"{NeedWords(preset)}, so {name} was adjusted after the move: it {ArrowChangeWords(f)}. Ctrl+Z to undo."
-                                    : $"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(f)}。Ctrl+Z 撤销。");
+                                    : Ui.Lang.T($"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(f)}。Ctrl+Z 撤销。"));
     }
 
     /// <summary>The status line after a picture was moved from `before` to `after`: what the
@@ -730,12 +730,12 @@ public static class Geo
         {
             if (turned && now == need && KindOf(after.CX, after.CY, before.Arrow) != need)
                 return Ui.Lang.English ? $"{NeedWords(preset)}, so {name} was adjusted after the move: it {ArrowChangeWords(after)}. Ctrl+Z to undo."
-                                       : $"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(after)}。Ctrl+Z 撤销。";
+                                       : Ui.Lang.T($"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(after)}。Ctrl+Z 撤销。");
             return null;
         }
         if (preset is "animation" or "single" && now != KindOf(before.CX, before.CY, before.Arrow))
             return Ui.Lang.English ? $"{name} was moved here and is now viewed by {(now == View.Turn ? "turning the disc left and right" : "tilting the disc up and down")}."
-                                   : $"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。";
+                                   : Ui.Lang.T($"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。");
         return null;
     }
 
