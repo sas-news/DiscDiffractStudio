@@ -78,6 +78,6 @@ Copy-Item $dist $stage -Recurse -Force
 $zip = Join-Path $outDir "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
-Copy-Item $portable (Join-Path $outDir "$name-portable.exe") -Force
+Copy-Item $portable (Join-Path $outDir "DiscDiffractStudio-$Version-portable.exe") -Force   # as upstream names it
 Get-ChildItem $outDir | Format-Table Name, @{N = 'MB'; E = { [math]::Round($_.Length / 1MB, 1) } }
 Write-Host "done: $outDir"
