@@ -46,9 +46,17 @@ Write-Host "== 3/6 guides: --write-help (使用说明.html, UserGuide.html, ユ�
 & (Join-Path $dist 'DiscDiffractStudio.exe') --write-help $dist
 if ($LASTEXITCODE) { throw "write-help failed ($LASTEXITCODE)" }
 
-Write-Host "== 4/6 licenses =="
+Write-Host "== 4/6 licenses and the notices next to the program =="
 & $python scripts/collect_licenses.py $dist
 if ($LASTEXITCODE) { throw "collect_licenses.py failed ($LASTEXITCODE)" }
+# the portable program bundles these from its folder (DiscDiffractStudio.csproj, PortableFrom): publish does not copy them
+foreach ($f in @('LICENSE', 'THIRD-PARTY-NOTICES.md')) {
+    if (-not (Test-Path $f)) { throw "no $f in the repository root" }
+    Copy-Item $f (Join-Path $dist $f) -Force
+}
+foreach ($f in @('使用说明.html', 'UserGuide.html', 'ユーザーガイド.html')) {
+    if (-not (Test-Path (Join-Path $dist $f))) { throw "no $f in $dist (--write-help failed?)" }
+}
 
 Write-Host "== 5/6 portable one-file program =="
 & $ps -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1 portable
