@@ -43,8 +43,11 @@ if (-not (Test-Path (Join-Path $dist 'DiscDiffractStudio.exe'))) { throw "no win
 if (-not (Test-Path (Join-Path $dist 'engine/DiscDiffractStudioEngine.exe'))) { throw "no engine in $dist" }
 
 Write-Host "== 3/6 guides: --write-help (使用说明.html, UserGuide.html, ユーザーガイド.html) =="
-& (Join-Path $dist 'DiscDiffractStudio.exe') --write-help $dist
-if ($LASTEXITCODE) { throw "write-help failed ($LASTEXITCODE)" }
+# the window is a GUI program (WinExe): PowerShell does not wait for it, so start it and wait
+$window = Join-Path $dist 'DiscDiffractStudio.exe'
+$proc = Start-Process -FilePath $window -ArgumentList ('--write-help "' + $dist + '"') -Wait -PassThru
+if ($proc.ExitCode) { throw "write-help failed ($($proc.ExitCode))" }
+Get-ChildItem $dist -Filter *.html | ForEach-Object { Write-Host ("  {0} {1} bytes" -f $_.Name, $_.Length) }
 
 Write-Host "== 4/6 licenses and the notices next to the program =="
 & $python scripts/collect_licenses.py $dist
