@@ -1,6 +1,6 @@
 # Disc Diffraction Studio
 
-**English** | [简体中文](README.zh-CN.md)
+**English** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
 Disc Diffraction Studio is a Windows app that burns diffraction pictures onto the data side of ordinary DVD-R discs:
 stereo pictures you see in depth, short animations that play as you turn or tilt the disc, two-frame flips, 3D models

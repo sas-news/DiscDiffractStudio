@@ -55,7 +55,7 @@ jobs:
       - name: Build the release (engine, window, guides, licenses, portable, zip)
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 -Version "${{ inputs.version }}" -Out out
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build_release.ps1 -Version "${{ inputs.version }}" -Out out
 
       - name: Show what was built
         shell: pwsh

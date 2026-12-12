@@ -16,6 +16,7 @@ CJK = re.compile(r"[　-〿㐀-鿿＀-￯]")
 KANA = re.compile(r"[\u3040-\u30ff]")
 HOLE = re.compile(r"\{(\d+)(?:[,:][^{}]*)?\}")
 _exact, _patterns, _cache = {}, [], {}
+_translated = set()                                      # the catalogue's own texts: translated, even without kana
 _loaded = False
 
 
@@ -38,11 +39,15 @@ def localized():
 
 
 def has_chinese(s):
-    """True while a text is still the Chinese source. A Japanese text holds kana, so it does not count as Chinese
-    even though it is written with kanji too."""
+    """True while a text is still the Chinese source. A Japanese text holds kana (or is one of the catalogue's own
+    texts, which may be kanji only: 確認), so it does not count as Chinese even though it is written with kanji too."""
     if not CJK.search(s):
         return False
-    return not (japanese() and KANA.search(s))
+    if not japanese():
+        return True
+    if KANA.search(s):
+        return False
+    return _unescape(s) not in _translated
 
 
 def _sep():
@@ -80,6 +85,7 @@ def _load():
     for zh, en in cat.items():
         if not en:
             continue
+        _translated.add(_unescape(en))
         if not HOLE.search(zh):
             _exact[_unescape(zh)] = _unescape(en)
             continue

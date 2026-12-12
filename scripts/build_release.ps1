@@ -1,4 +1,4 @@
-# Build the Japanese release of Disc Diffraction Studio, the same steps as README.md's "Build from source":
+﻿# Build the Japanese release of Disc Diffraction Studio, the same steps as README.md's "Build from source":
 #   the packaged Python engine (PyInstaller, --no-models: the window downloads the models when first needed),
 #   the self-contained win-x64 window (desktop/build.ps1 publish), the three user guides (--write-help),
 #   the licenses folder, the one-file portable program (desktop/build.ps1 portable) and the zipped folder.
@@ -14,17 +14,26 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 $python = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
+$ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
 $dotnet = if ($env:HOLO_DOTNET) { $env:HOLO_DOTNET } else { 'dotnet' }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $env:HOLO_DOTNET = $dotnet
+
+Write-Host "== 0/6 Japanese guide from README.ja.md =="
+if (Test-Path README.ja.md) {
+    & $python scripts/make_guide.py --lang ja
+    if ($LASTEXITCODE) { throw "make_guide.py failed ($LASTEXITCODE)" }
+} else {
+    Write-Host "no README.ja.md: data/guide_ja.html is used as it is"
+}
 
 Write-Host "== 1/6 engine: PyInstaller, one folder, no models =="
 & $python scripts/build_engine.py --check --no-models
 if ($LASTEXITCODE) { throw "build_engine.py failed ($LASTEXITCODE)" }
 
 Write-Host "== 2/6 window: self-contained win-x64 folder =="
-& powershell -ExecutionPolicy Bypass -File desktop/build.ps1 publish
+& $ps -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1 publish
 if ($LASTEXITCODE) { throw "publish failed ($LASTEXITCODE)" }
 
 $dist = Join-Path $root 'dist/DiscDiffractStudio'
@@ -40,7 +49,7 @@ Write-Host "== 4/6 licenses =="
 if ($LASTEXITCODE) { throw "collect_licenses.py failed ($LASTEXITCODE)" }
 
 Write-Host "== 5/6 portable one-file program =="
-& powershell -ExecutionPolicy Bypass -File desktop/build.ps1 portable
+& $ps -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1 portable
 if ($LASTEXITCODE) { throw "portable failed ($LASTEXITCODE)" }
 
 $portable = Join-Path $root 'dist/DiscDiffractStudio-portable/DiscDiffractStudio.exe'

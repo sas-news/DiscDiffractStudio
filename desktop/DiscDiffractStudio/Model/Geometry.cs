@@ -549,8 +549,17 @@ public static class Geo
         double t = Py.Mod(turn, 360.0);
         if (Ui.Lang.English)
             return Math.Abs(t - 180.0) < 0.05 ? "180°" : t < 180.0 ? $"{Py.Fixed(t, 0)}° clockwise" : $"{Py.Fixed(360.0 - t, 0)}° counterclockwise";
+        if (Ui.Lang.Japanese) return DiscTurnWordsJa(t);
         if (Math.Abs(t - 180.0) < 0.05) return "转 180°";
         return t < 180.0 ? $"顺时针转 {Py.Fixed(t, 0)}°" : $"逆时针转 {Py.Fixed(360.0 - t, 0)}°";
+    }
+
+    /// <summary>presets.turn_words_ja: "時計回りに 57°", "反時計回りに 26°", "180°".</summary>
+    public static string DiscTurnWordsJa(double turn)
+    {
+        double t = Py.Mod(turn, 360.0);
+        if (Math.Abs(t - 180.0) < 0.05) return "180°";
+        return t < 180.0 ? $"時計回りに {Py.Fixed(t, 0)}°" : $"反時計回りに {Py.Fixed(360.0 - t, 0)}°";
     }
 
     /// <summary>presets.arrow_for, the engine's own rule, so that the window and the engine
@@ -586,6 +595,7 @@ public static class Geo
     {
         if (laid != 0) return LaidNote(arrow, laid);
         if (Ui.Lang.English) return ViewNoteEn(preset, cx, cy, arrow);
+        if (Ui.Lang.Japanese) return ViewNoteJa(preset, cx, cy, arrow);
         arrow = Py.Mod(arrow, 360.0);
         var kind = KindOf(cx, cy, arrow);
         string move = kind == View.Turn ? "左右慢慢转盘" : "上下俯仰盘面";
@@ -621,6 +631,7 @@ public static class Geo
                 : $"The figure lies on its side on the disc. To view it, first rotate the disc {DiscTurnWords(net)} so the figure stands upright, hold the flashlight {lampEn}, then slowly tilt the disc up and down.";
             return side > 0 ? text : text + LaidFlipHintEn;
         }
+        if (Ui.Lang.Japanese) return LaidNoteJa(arrow, side);
         string lamp = side > 0 ? "手电放在人物头顶上方" : "手电放在人物脚下方";
         text = stands ? $"人物在盘上是正立的：{lamp}，看的时候上下慢慢俯仰盘面。"
                       : $"人物横躺在盘上：看的时候先把盘{DiscTurnWords(net)}，让人物头朝上；{lamp}，再上下慢慢俯仰盘面。";
@@ -630,6 +641,50 @@ public static class Geo
     /// <summary>presets.LAID_FLIP_HINT.</summary>
     public const string LaidFlipHint = "要手电在头顶，就在“选弧线…”里点“横躺”。";
     const string LaidFlipHintEn = " To have the flashlight above the head, click \"Lay down\" in \"Choose arc…\".";
+    public const string LaidFlipHintJa = "懐中電灯を頭の上に置くには、「弧を選択…」で「横にする」をクリックしてください。";
+
+    static string LayJa(double turn) =>
+        Off(turn, 180.0) < ArrowTol ? "上下逆に" : Math.Min(Off(turn, 90.0), Off(turn, 270.0)) < ArrowTol ? "横向きに" : "斜めに";
+
+    /// <summary>The names of the best directions in Japanese (ArrowName gives them in Chinese, the rules compare those).</summary>
+    public static string ArrowNameJa(string? name) => name switch
+    {
+        "指向盘心" => "ディスク中心へ", "背向盘心" => "ディスク中心から外へ", "沿圆周" => "円周に沿って", "正放" => "正位置", _ => name ?? "",
+    };
+
+    /// <summary>presets._laid_note in Japanese, written whole (Py class LaidNoteJa says the same).</summary>
+    static string LaidNoteJa(double arrow, int side)
+    {
+        double net = Py.Mod(Py.Mod(arrow - Upright, 360.0) - (side > 0 ? 90.0 : -90.0), 360.0);
+        bool stands = Math.Min(net, 360.0 - net) < ArrowTol;
+        string lamp = side > 0 ? "懐中電灯を人物の頭の上にかざし" : "懐中電灯を人物の足元にかざし";
+        string text = stands
+            ? $"人物はディスク上で正立しています。{lamp}、ディスク面をゆっくり上下に傾けて見てください。"
+            : $"人物はディスク上で横向きに寝ています。見るときは、まずディスクを{DiscTurnWordsJa(net)} 回転して人物を立たせ、{lamp}、ディスク面をゆっくり上下に傾けてください。";
+        return side > 0 ? text : text + LaidFlipHintJa;
+    }
+
+    /// <summary>The view note in Japanese, written whole (a sentence put together from translated pieces reads badly).</summary>
+    static string ViewNoteJa(string? preset, double cx, double cy, double arrow)
+    {
+        arrow = Py.Mod(arrow, 360.0);
+        var kind = KindOf(cx, cy, arrow);
+        string move = kind == View.Turn ? "ディスクを左右にゆっくり回します" : "ディスク面をゆっくり上下に傾けます";
+        double turn = Py.Mod(arrow - Upright, 360.0);
+        string text;
+        if (Off(turn, 0.0) < ArrowTol) text = $"正位置です。見るときは{move}。";
+        else
+        {
+            string? name = ArrowName(cx, cy, arrow, 3.0);
+            text = $"この画像は{LayJa(turn)}配置されます" + (name is not null && name != "正放" ? $"（矢印は{ArrowNameJa(name)}）" : "")
+                   + $"。見るときは、まずディスクを{DiscTurnWordsJa(turn)} 回転して矢印を自分に向け、それから{move}。";
+        }
+        var need = Needs(preset);
+        if (need is not null && need == kind && Hypot(cx, cy) >= 0.5 && KindOf(cx, cy, Upright) != need)
+            text += (need == View.Turn ? "ここに正位置で置くと上下に傾けることしかできないため、" : "ここに正位置で置くと左右に回すことしかできないため、")
+                    + $"{Ui.Lang.T(EffectName(preset))}は使えません。";
+        return text;
+    }
 
     /// <summary>The names of the best directions in English (ArrowName gives them in Chinese, the rules compare those).</summary>
     public static string ArrowNameEn(string? name) => name switch
@@ -673,6 +728,11 @@ public static class Geo
                          : ArrowName(cx, cy, arrow) is { } n ? $"the arrow now points {ArrowNameEn(n)}" : $"the arrow is now at {Py.Fixed(arrow, 1)}°";
             return $"{NeedWords(preset)}, so {howEn}.";
         }
+        if (Ui.Lang.Japanese)
+        {
+            string howJa = Off(turn, 0.0) < 0.05 ? "正位置" : ArrowName(cx, cy, arrow) is { } n ? ArrowNameJa(n) : $"矢印 {Py.Fixed(arrow, 1)}°";
+            return $"{NeedWordsJa(preset)}：観察方向を{howJa}に変更しました。";   // how to turn the disc: in the view note
+        }
         string how = Off(turn, 0.0) < 0.05 ? "正放" : ArrowName(cx, cy, arrow) ?? $"箭头 {Py.Fixed(arrow, 1)}°";
         return Ui.Lang.T($"{NeedWords(preset)}：观看方向改成了{how}。");        // how to turn the disc: in the view note
     }
@@ -687,6 +747,14 @@ public static class Geo
     {
         View.Turn => $"{EffectName(preset)}要左右转着看",
         View.Tilt => $"{EffectName(preset)}要上下俯仰着看",
+        _ => "",
+    };
+
+    /// <summary>What an effect needs, in Japanese ("カラーアニメーションはディスクを左右に回して見る必要があります").</summary>
+    public static string NeedWordsJa(string? preset) => Needs(preset) switch
+    {
+        View.Turn => $"{Ui.Lang.T(EffectName(preset))}はディスクを左右に回して見る必要があります",
+        View.Tilt => $"{Ui.Lang.T(EffectName(preset))}はディスク面を上下に傾けて見る必要があります",
         _ => "",
     };
 
@@ -705,6 +773,7 @@ public static class Geo
         {
             if (preset is "animation" or "single" && now != was)
                 return (after, Ui.Lang.English ? $"{name} was moved here and is now viewed by {(now == View.Turn ? "turning the disc left and right" : "tilting the disc up and down")}."
+                                               : Ui.Lang.Japanese ? $"{name} をここへ移動したため、{(now == View.Turn ? "ディスクを左右に回して見る形" : "ディスク面を上下に傾けて見る形")}に変わりました。"
                                                : Ui.Lang.T($"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。"));
             return (after, null);
         }
@@ -713,6 +782,7 @@ public static class Geo
         double a = ArrowFor(preset, after.CX, after.CY, after.Arrow, before.CX, before.CY);
         var f = after.With(turn: Wrap360(Py.Round(a, 1) - Upright));
         return (f, Ui.Lang.English ? $"{NeedWords(preset)}, so {name} was adjusted after the move: it {ArrowChangeWords(f)}. Ctrl+Z to undo."
+                                    : Ui.Lang.Japanese ? $"{NeedWordsJa(preset)}。{name} をここへ移動したため、観察方向を調整しました。{ArrowChangeWords(f)}（元に戻すには Ctrl+Z）。"
                                     : Ui.Lang.T($"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(f)}。Ctrl+Z 撤销。"));
     }
 
@@ -730,11 +800,13 @@ public static class Geo
         {
             if (turned && now == need && KindOf(after.CX, after.CY, before.Arrow) != need)
                 return Ui.Lang.English ? $"{NeedWords(preset)}, so {name} was adjusted after the move: it {ArrowChangeWords(after)}. Ctrl+Z to undo."
+                                       : Ui.Lang.Japanese ? $"{NeedWordsJa(preset)}。{name} をここへ移動したため、観察方向を調整しました。{ArrowChangeWords(after)}（元に戻すには Ctrl+Z）。"
                                        : Ui.Lang.T($"{NeedWords(preset)}：{name} 拖到这里后{ArrowChangeWords(after)}。Ctrl+Z 撤销。");
             return null;
         }
         if (preset is "animation" or "single" && now != KindOf(before.CX, before.CY, before.Arrow))
             return Ui.Lang.English ? $"{name} was moved here and is now viewed by {(now == View.Turn ? "turning the disc left and right" : "tilting the disc up and down")}."
+                                   : Ui.Lang.Japanese ? $"{name} をここへ移動したため、{(now == View.Turn ? "ディスクを左右に回して見る形" : "ディスク面を上下に傾けて見る形")}に変わりました。"
                                    : Ui.Lang.T($"{name} 拖到这里后改成{(now == View.Turn ? "左右转着看" : "上下俯仰着看")}。");
         return null;
     }
@@ -748,6 +820,13 @@ public static class Geo
             if (Off(t, 0.0) < ArrowTol) return "is now upright";
             string? relEn = Relation(f.CX, f.CY, f.Arrow);
             return $"now sits {LayEn(t)}" + (relEn is null ? "" : $" with the arrow {ArrowNameEn(relEn)}") + $"; to view it, first rotate the disc {DiscTurnWords(t)}";
+        }
+        if (Ui.Lang.Japanese)
+        {
+            if (Off(t, 0.0) < ArrowTol) return "正位置になりました";
+            string? relJa = Relation(f.CX, f.CY, f.Arrow);
+            return $"{LayJa(t)}配置になり" + (relJa is null ? "" : $"、矢印は{ArrowNameJa(relJa)}を向いています")
+                   + $"。見るときは、まずディスクを{DiscTurnWordsJa(t)} 回転してください";
         }
         if (Off(t, 0.0) < ArrowTol) return "改成正着放";
         string lay = Off(t, 180.0) < ArrowTol ? "倒着放" : Math.Min(Off(t, 90.0), Off(t, 270.0)) < ArrowTol ? "横着放" : "斜着放";

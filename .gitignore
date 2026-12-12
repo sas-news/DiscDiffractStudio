@@ -20,6 +20,7 @@ tools/
 # your own work: projects, exported images, burn records, local caches
 projects/
 output/
+out/
 *.iso
 *_cells.npz
 *_layout.json

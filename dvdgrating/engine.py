@@ -561,9 +561,12 @@ def cmd_arrow_for(req):
                       f"the arrow is now at {arrow:.1f}°")
             why = f"{lang.t(presets.EFFECT_WORDS[preset])} needs to be viewed by {view_en}"
             status = f"{why}, so {how_en}."
-        elif lang.japanese():                               # the same two lines in Japanese (Geometry.ArrowStatus)
-            why = lang.t(why)
-            status = lang.t(status)
+        elif lang.japanese():                               # written whole in Japanese (Geometry.ArrowStatus says the same)
+            view_ja = "ディスクを左右に回して" if need == "turn" else "ディスク面を上下に傾けて"
+            why = f"{lang.t(presets.EFFECT_WORDS[preset])}は{view_ja}見る必要があります"
+            how_ja = ("正位置" if _off(turn, 0.0) < 0.05 else
+                      presets.ARROW_NAMES_JA.get(name, name) if name else f"矢印 {arrow:.1f}°")
+            status = f"{why}：観察方向を{how_ja}に変更しました。"
     return {"arrow": arrow, "kind": kind, "name": name, "changed": changed, "note": note, "why": why, "status": status}
 
 

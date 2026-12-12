@@ -25,6 +25,8 @@ public static class Lang
     static readonly Dictionary<string, string> exact = new(StringComparer.Ordinal);
     static readonly List<Pattern> patterns = [];
     static readonly Dictionary<string, string> cache = new(StringComparer.Ordinal);
+    /// <summary>The catalogue's own texts: translated, even without kana (確認).</summary>
+    static readonly HashSet<string> translated = new(StringComparer.Ordinal);
     static readonly object gate = new();
     static readonly Regex Cjk = new(@"[　-〿㐀-鿿＀-￯]", RegexOptions.Compiled);
     static readonly Regex Kana = new(@"[\u3040-\u30ff]", RegexOptions.Compiled);
@@ -33,9 +35,14 @@ public static class Lang
     /// <summary>Texts that had Chinese left after translation (to find what the catalogue still lacks).</summary>
     public static readonly HashSet<string> Missing = new(StringComparer.Ordinal);
 
-    /// <summary>Still the Chinese source (a Japanese text holds kana, so it does not count as Chinese even though it is
-    /// written with kanji too).</summary>
-    public static bool HasChinese(string? s) => s is not null && Cjk.IsMatch(s) && !(Japanese && Kana.IsMatch(s));
+    /// <summary>Still the Chinese source (a Japanese text holds kana, or is one of the catalogue's own texts, which may be
+    /// kanji only: 確認, so it does not count as Chinese even though it is written with kanji too).</summary>
+    public static bool HasChinese(string? s)
+    {
+        if (s is null || !Cjk.IsMatch(s)) return false;
+        if (!Japanese) return true;
+        return !Kana.IsMatch(s) && !translated.Contains(s);
+    }
 
     /// <summary>How much Chinese is left in a text (used to choose the best of several translations).</summary>
     static int Residual(string s) => HasChinese(s) ? Cjk.Matches(s).Count : 0;
@@ -72,6 +79,7 @@ public static class Lang
         foreach (var (zh, en) in map)
         {
             if (string.IsNullOrEmpty(en)) continue;
+            translated.Add(Unescape(en));
             if (!Hole.IsMatch(zh))
             {
                 exact[Unescape(zh)] = Unescape(en);

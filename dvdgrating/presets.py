@@ -2390,6 +2390,7 @@ def laid_turn(turn_deg, side):
 
 LAID_FLIP_HINT = "要手电在头顶，就在“选弧线…”里点“横躺”。"
 LAID_FLIP_HINT_EN = " To have the flashlight above the head, click \"Lay down\" in \"Choose arc…\"."
+LAID_FLIP_HINT_JA = "懐中電灯を頭の上に置くには、「弧を選択…」で「横にする」をクリックしてください。"
 
 
 def _laid_note(arrow, side):
@@ -2405,12 +2406,27 @@ def _laid_note(arrow, side):
             text = (f"The figure lies on its side on the disc. To view it, first rotate the disc {turn_words_en(net)} so "
                     f"the figure stands upright, hold the flashlight {lamp}, then slowly tilt the disc up and down.")
         return text if side > 0 else text + LAID_FLIP_HINT_EN
+    if lang.japanese():
+        return _laid_note_ja(arrow, side)
     lamp = "手电放在人物头顶上方" if side > 0 else "手电放在人物脚下方"
     if stands:
         text = f"人物在盘上是正立的：{lamp}，看的时候上下慢慢俯仰盘面。"
     else:
         text = f"人物横躺在盘上：看的时候先把盘{turn_words(net)}，让人物头朝上；{lamp}，再上下慢慢俯仰盘面。"
-    return lang.t(text if side > 0 else text + LAID_FLIP_HINT)
+    return text if side > 0 else text + LAID_FLIP_HINT
+
+
+def _laid_note_ja(arrow, side):
+    """_laid_note in Japanese, written whole (desktop/DiscDiffractStudio/Model/Geometry.cs LaidNoteJa says the same)."""
+    net = laid_turn((float(arrow) - ARROW_UPRIGHT) % 360.0, side)
+    stands = min(net, 360.0 - net) < _ARROW_TOL
+    lamp = "懐中電灯を人物の頭の上にかざし" if side > 0 else "懐中電灯を人物の足元にかざし"
+    if stands:
+        text = f"人物はディスク上で正立しています。{lamp}、ディスク面をゆっくり上下に傾けて見てください。"
+    else:
+        text = (f"人物はディスク上で横向きに寝ています。見るときは、まずディスクを{turn_words_ja(net)}回転して"
+                f"人物を立たせ、{lamp}、ディスク面をゆっくり上下に傾けてください。")
+    return text if side > 0 else text + LAID_FLIP_HINT_JA
 
 
 def view_note(preset, c, arrow, laid=0, why=True):
@@ -2424,6 +2440,8 @@ def view_note(preset, c, arrow, laid=0, why=True):
         return _laid_note(arrow, laid)
     if lang.english():
         return _view_note_en(preset, c, arrow, why)
+    if lang.japanese():
+        return _view_note_ja(preset, c, arrow, why)
     kind = view_kind(c, arrow)
     move = "左右慢慢转盘" if kind == "turn" else "上下俯仰盘面"
     turn = (arrow - ARROW_UPRIGHT) % 360.0
@@ -2439,11 +2457,21 @@ def view_note(preset, c, arrow, laid=0, why=True):
     # why=False: without the sentence on why it is not upright (hints: the row's own detail says it)
     if why and need is not None and need == kind and np.hypot(*c) >= 0.5 and view_kind(c, ARROW_UPRIGHT) != need:
         text += ("正着放在这里只能上下俯仰着看，" if need == "turn" else "正着放在这里是左右转着看，") + f"做不了{EFFECT_WORDS[preset]}。"
-    return lang.t(text)
+    return text
 
 
 ARROW_NAMES_EN = {"指向盘心": "toward the center", "背向盘心": "away from the center", "沿圆周": "along the circle",
                   "正放": "upright"}
+ARROW_NAMES_JA = {"指向盘心": "ディスク中心へ", "背向盘心": "ディスク中心から外へ", "沿圆周": "円周に沿って",
+                  "正放": "正位置"}
+
+
+def turn_words_ja(turn_deg):
+    """turn_words in Japanese (the window and its reports in Japanese, HOLO_LANG=ja)."""
+    t = float(turn_deg) % 360.0
+    if abs(t - 180.0) < 0.05:
+        return "180°"
+    return f"時計回りに {t:.0f}°" if t < 180.0 else f"反時計回りに {360.0 - t:.0f}°"
 
 
 def turn_words_en(turn_deg):
@@ -2452,6 +2480,26 @@ def turn_words_en(turn_deg):
     if abs(t - 180.0) < 0.05:
         return "180°"
     return f"{t:.0f}° clockwise" if t < 180.0 else f"{360.0 - t:.0f}° counterclockwise"
+
+
+def _view_note_ja(preset, c, arrow, why=True):
+    """view_note in Japanese, written whole (Geometry.cs ViewNoteJa says the same)."""
+    kind = view_kind(c, arrow)
+    move = "ディスクを左右にゆっくり回します" if kind == "turn" else "ディスク面をゆっくり上下に傾けます"
+    turn = (arrow - ARROW_UPRIGHT) % 360.0
+    if _off(turn, 0.0) < _ARROW_TOL:
+        text = f"正位置です。見るときは{move}。"
+    else:
+        how = ("上下逆に" if _off(turn, 180.0) < _ARROW_TOL else
+               "横向きに" if min(_off(turn, 90.0), _off(turn, 270.0)) < _ARROW_TOL else "斜めに")
+        name = arrow_name(c, arrow, 3.0)
+        text = (f"この画像は{how}配置されます" + (f"（矢印は{ARROW_NAMES_JA[name]}）" if name and name != "正放" else "")
+                + f"。見るときは、まずディスクを{turn_words_ja(turn)} 回転して矢印を自分に向け、それから{move}。")
+    need = needed_view(preset)
+    if why and need is not None and need == kind and np.hypot(*c) >= 0.5 and view_kind(c, ARROW_UPRIGHT) != need:
+        text += ("ここに正位置で置くと上下に傾けることしかできないため、" if need == "turn"
+                 else "ここに正位置で置くと左右に回すことしかできないため、") + f"{lang.t(EFFECT_WORDS[preset])}は使えません。"
+    return text
 
 
 def _view_note_en(preset, c, arrow, why=True):
