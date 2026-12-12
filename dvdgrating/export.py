@@ -343,6 +343,16 @@ def export_layout(out, pictures, notes, preset, spiral, calibration, stale, t0=N
                                                               progress=lambda f: step(len(own) - 1, f))
                 side.update(arrays)
             np.savez_compressed(base + post.SIDECAR, **side)
+        from . import compat                          # DVD compatibility (experimental, DDSTUDIO_COMPAT)
+        level = compat.level_from_env()
+        if level:
+            if own:
+                step(len(own) - 1, 0.0)
+            changed = compat.apply(out, level, say=say,
+                                   progress=(lambda done, n: step(len(own) - 1, done / max(n, 1))) if own else None)
+            meta["compat"] = {"level": level, "changed": int(changed)}
+            log(f"DVD compatibility level {level}: rotated {changed} dark bytes")
+            say(f"DVD 互換性（実験的）：レベル {level}、{changed} バイトを置き換えました。")
         if hash_iso:
             meta["iso_sha256"] = file_sha256(out)
             log(f"SHA-256 {meta['iso_sha256']}")

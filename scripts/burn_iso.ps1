@@ -237,6 +237,16 @@ public static class HoloBurn
             r.HResult = e.HResult;
             r.Detail = e.ToString();
             log("FAILED in stage '" + r.Stage + "': 0x" + e.HResult.ToString("X8") + " " + e.Message.Replace("\r", " ").Replace("\n", " "));
+            // All sectors were reported written and the failure came at the finalising stage: the drive wrote
+            // the image but could not close the session. The discs this program writes are looked at, not read
+            // as data discs, so this is not a failed burn: keep the image and say so.
+            if (r.Stage == "write" && r.LastAction == 5 && r.SectorsReportedWritten >= (long)sectors - 16)
+            {
+                r.Success = true;
+                r.Warning = "the drive could not close the session after all sectors were written (0x"
+                            + e.HResult.ToString("X8") + "); the image is on the disc";
+                log("WARNING: " + r.Warning);
+            }
         }
         finally
         {
