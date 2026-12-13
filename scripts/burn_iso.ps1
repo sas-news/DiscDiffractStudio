@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Burn an ISO to a blank DVD-R through Windows IMAPI2, the same way DiscImageStudio 1.4.0 does.
 
@@ -52,7 +52,6 @@ public sealed class HoloBurnResult
     public bool Success;
     public string Stage;
     public string Error;
-    public string Warning;
     public int HResult;
     public string Detail;
     public double ElapsedSeconds;
@@ -238,16 +237,6 @@ public static class HoloBurn
             r.HResult = e.HResult;
             r.Detail = e.ToString();
             log("FAILED in stage '" + r.Stage + "': 0x" + e.HResult.ToString("X8") + " " + e.Message.Replace("\r", " ").Replace("\n", " "));
-            // All sectors were reported written and the failure came at the finalising stage: the drive wrote
-            // the image but could not close the session. The discs this program writes are looked at, not read
-            // as data discs, so this is not a failed burn: keep the image and say so.
-            if (r.Stage == "write" && r.LastAction == 5 && r.SectorsReportedWritten >= (long)sectors - 16)
-            {
-                r.Success = true;
-                r.Warning = "the drive could not close the session after all sectors were written (0x"
-                            + e.HResult.ToString("X8") + "); the image is on the disc";
-                log("WARNING: " + r.Warning);
-            }
         }
         finally
         {
@@ -332,8 +321,18 @@ if (Test-Path $attemptPath) { throw "this log directory already records a burn a
 
 Write-Host "BURN START: one attempt, $($speed.SectorsPerSecond) sectors/s"
 $result = [HoloBurn]::Run($recorderId, $Iso, $speed.SectorsPerSecond, $speed.PureCav, (Join-Path $LogDir "progress.log"), "dvd-hologram")
+# All sectors were reported written and the failure came at the finalising stage: the drive wrote the image
+# but could not close the session. The discs this program writes are looked at, not read as data discs, so this
+# is not a failed burn: keep the image and say so.
+$warning = $null
+if (-not $result.Success -and $result.Stage -eq "write" -and $result.LastAction -eq 5 -and
+    $result.SectorsReportedWritten -ge ($sectors - 16)) {
+    $warning = "the drive could not close the session after all sectors were written (stage write); the image is on the disc"
+    $result.Success = $true
+    Write-Host ("BURN WARNING: " + $warning)
+}
 $record = [pscustomobject]@{ time = (Get-Date).ToString("o"); result = $result; sha256 = $sha; automaticRetry = $false
-    readbackVerified = $false; opticalResultVerified = $false }
+    readbackVerified = $false; opticalResultVerified = $false; warning = $warning }
 if ($result.Success) {
     Save-Json "burn-result.json" $record
     Write-Host ("BURN COMPLETE in {0:N0} s: IMAPI2 returned success after closing the session." -f $result.ElapsedSeconds)
