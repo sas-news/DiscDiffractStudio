@@ -168,20 +168,30 @@ public static class HoloBurn
             if (!(bool)format.IsCurrentMediaSupported(recorder)) throw new InvalidOperationException("the loaded disc is not supported");
             // the drive's current profiles must say DVD-R (0x11) when it lists any; some drives now and then list
             // none for a blank DVD-R, and then the media type alone decides
-            bool dvdMinusR = false, anyProfile = false;
-            foreach (object p in (Array)recorder.CurrentProfiles) { anyProfile = true; if (Convert.ToInt32(p) == 0x11) dvdMinusR = true; }
+            bool dvdMinusR = false, anyProfile = false, rewritable = false;
+            foreach (object p in (Array)recorder.CurrentProfiles)
+            {
+                anyProfile = true;
+                int pf = Convert.ToInt32(p);
+                if (pf == 0x11) dvdMinusR = true;
+                if (pf == 0x12 || pf == 0x13 || pf == 0x1A) rewritable = true;     // DVD-RAM, DVD-RW, DVD+RW
+            }
             r.MediaType = Convert.ToInt32(format.CurrentPhysicalMediaType);
             r.MediaStatusBefore = Convert.ToInt32(format.CurrentMediaStatus);
             r.FreeSectorsBefore = Convert.ToInt64(format.FreeSectorsOnMedia);
             r.TotalSectorsBefore = Convert.ToInt64(format.TotalSectorsOnMedia);
-            if (r.MediaType != 9 || (anyProfile && !dvdMinusR)) throw new InvalidOperationException("a single-layer DVD-R (profile 0x11) is required");
-            if ((r.MediaStatusBefore & 2) == 0) throw new InvalidOperationException("the disc is not blank; nothing was written");
-            if (r.FreeSectorsBefore < sectors) throw new InvalidOperationException("the disc has " + r.FreeSectorsBefore + " free sectors, the image needs " + sectors);
+            if (r.MediaType != 9 && !rewritable) throw new InvalidOperationException("a single-layer DVD-R or a rewritable DVD is required");
+            if (anyProfile && !dvdMinusR && !rewritable) throw new InvalidOperationException("a single-layer DVD-R or a rewritable DVD is required");
+            // a rewritable disc that still holds an image is overwritten (IMAPI2's ForceOverwrite), not refused:
+            // that is what makes a DVD-RW usable for test burns without a full erase
+            bool blank = (r.MediaStatusBefore & 2) != 0;
+            if (!blank && !rewritable) throw new InvalidOperationException("the disc is not blank; nothing was written");
+            if (r.FreeSectorsBefore < sectors && blank) throw new InvalidOperationException("the disc has " + r.FreeSectorsBefore + " free sectors, the image needs " + sectors);
 
             r.Stage = "configure";
             format.BufferUnderrunFreeDisabled = false;
-            format.ForceMediaToBeClosed = true;
-            format.ForceOverwrite = false;
+            format.ForceMediaToBeClosed = true;             // closed, so it can be read back and verified
+            format.ForceOverwrite = rewritable && ((r.MediaStatusBefore & 2) == 0);
             format.SetWriteSpeed(sectorsPerSecond, pureCav);
             r.ActualSpeed = Convert.ToInt32(format.CurrentWriteSpeed);
             r.ActualPureCav = Convert.ToBoolean(format.CurrentRotationTypeIsPureCAV);
@@ -286,12 +296,15 @@ $device = [pscustomobject]@{
 
 $bytes = (Get-Item $Iso).Length
 $sectors = $bytes / 2048
+$rewritable = @($profiles | Where-Object { $_ -eq 0x12 -or $_ -eq 0x13 -or $_ -eq 0x1A }).Count -gt 0
 $speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
+if (-not $speed -and $rewritable) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
 $problems = @()
 if ($bytes % 2048 -ne 0 -or $sectors % 16 -ne 0) { $problems += "image is not a whole number of ECC blocks" }
 # media type 9 is a single-layer DVD-R; the profiles, when the drive lists any, must say so too (none listed: the type decides)
-if ($medium.PhysicalMediaType -ne 9 -or ($profiles.Count -gt 0 -and $profiles -notcontains 0x11)) { $problems += "the disc is not a DVD-R (profile 0x11)" }
-if (($medium.Status -band 2) -eq 0 -or -not $medium.PhysicallyBlank -or $medium.NextWritable -ne 0) { $problems += "the disc is not blank" }
+if (-not $rewritable -and ($medium.PhysicalMediaType -ne 9 -or ($profiles.Count -gt 0 -and $profiles -notcontains 0x11))) { $problems += "the disc is not a DVD-R (profile 0x11) or a rewritable DVD" }
+if (-not $rewritable -and (($medium.Status -band 2) -eq 0 -or -not $medium.PhysicallyBlank -or $medium.NextWritable -ne 0)) { $problems += "the disc is not blank" }
+if ($rewritable -and (($medium.Status -band 2) -eq 0 -or $medium.NextWritable -ne 0)) { Write-Host "rewritable disc with data: it will be overwritten" }
 if ($medium.FreeSectors -lt $sectors) { $problems += "the disc has $($medium.FreeSectors) free sectors, the image needs $sectors" }
 if (-not $speed) { $problems += "the disc does not offer a $SpeedX x write speed" }
 
@@ -305,7 +318,7 @@ $preflight = [pscustomobject]@{
     backend = "Windows IMAPI2 MsftDiscFormat2Data.Write with a seekable file IStream; settings as in DiscImageStudio 1.4.0 WindowsImapiBurner.BurnData"
     device = $device; medium = $medium; supportedSpeeds = $speeds; selectedSpeed = $speed
     image = $Iso; bytes = $bytes; sectors = $sectors; sha256 = $sha; streamProbe = $probe
-    fullCapacityImage = ($sectors -eq $medium.TotalSectors); problems = $problems
+    fullCapacityImage = ($sectors -eq $medium.TotalSectors); rewritable = $rewritable; problems = $problems
 }
 Save-Json "preflight.json" $preflight
 $preflight | ConvertTo-Json -Depth 6
@@ -319,6 +332,28 @@ if (Test-Path $attemptPath) { throw "this log directory already records a burn a
 [pscustomobject]@{ time = (Get-Date).ToString("o"); authorization = $Authorization; image = $Iso; sha256 = $sha
     sectors = $sectors; speed = $speed; device = $device.Id } | ConvertTo-Json -Depth 4 | Out-File -FilePath $attemptPath -Encoding utf8
 
+# A rewritable disc that still holds an image is written over: erase it quickly first (seconds to a minute),
+# then the ordinary write below runs on a blank disc.
+$mediumBlank = (($medium.Status -band 2) -ne 0) -and $medium.PhysicallyBlank -and $medium.NextWritable -eq 0
+if ($rewritable -and -not $mediumBlank) {
+    Write-Host "QUICK ERASE: the rewritable disc holds an image; erasing it before the write"
+    try {
+        $eraseObj = New-Object -ComObject IMAPI2.MsftDiscFormat2Erase
+        $recObj = New-Object -ComObject IMAPI2.MsftDiscRecorder2
+        $recObj.InitializeDiscRecorder($recorderId)
+        $eraseObj.Recorder = $recObj
+        $eraseObj.ClientName = "dvd-hologram"
+        $eraseObj.FullErase = $false
+        $eraseObj.EraseMedia()
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($eraseObj)
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($recObj)
+        Start-Sleep -Seconds 2
+        Write-Host "QUICK ERASE done"
+    } catch {
+        # DVD+RW and some drives have no separate erase: IMAPI2's ForceOverwrite in the write below covers them
+        Write-Host ("QUICK ERASE not possible (" + $_.Exception.Message + "); writing over the old image instead")
+    }
+}
 Write-Host "BURN START: one attempt, $($speed.SectorsPerSecond) sectors/s"
 $result = [HoloBurn]::Run($recorderId, $Iso, $speed.SectorsPerSecond, $speed.PureCav, (Join-Path $LogDir "progress.log"), "dvd-hologram")
 # All sectors were reported written and the failure came at the finalising stage: the drive wrote the image
