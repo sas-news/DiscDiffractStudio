@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Burn an ISO to a blank DVD-R through Windows IMAPI2, the same way DiscImageStudio 1.4.0 does.
 
@@ -52,6 +52,7 @@ public sealed class HoloBurnResult
     public bool Success;
     public string Stage;
     public string Error;
+    public string Warning;
     public int HResult;
     public string Detail;
     public double ElapsedSeconds;
