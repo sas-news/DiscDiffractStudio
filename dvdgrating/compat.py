@@ -32,8 +32,12 @@ def level_from_env():
     return level if 1 <= level <= 3 else 0
 
 
-def apply(iso_path, level, say=print, progress=None):
-    """Rotate the dark bytes of an image in place (see the module text). Returns how many bytes changed."""
+def apply(iso_path, level, near=None, frame_of=None, say=print, progress=None):
+    """Rotate the dark bytes of an image in place (see the module text). Returns how many bytes changed.
+
+    near: (n_frames,) bool from holo.rows.plan(): True where a frame lies close to a picture. When it is given,
+    only the background is touched, so the dark cells that draw the pictures keep the filler 0xA5 and the image
+    itself does not change. frame_of: (2048,) the frame each payload byte lies in (holo.post.frame_of_byte)."""
     if level <= 0:
         return 0
     size = os.path.getsize(iso_path)
@@ -43,6 +47,14 @@ def apply(iso_path, level, say=print, progress=None):
         return 0
     psn = 0x30000
     dark = np.array(DARK, dtype=np.uint8)
+    bg = None
+    if near is not None:
+        from .holo import channel
+        if frame_of is None:
+            from .holo.post import frame_of_byte
+            frame_of, _ = frame_of_byte()
+        bg = ~np.asarray(near, dtype=bool)
+        fpb = 16 * channel.FRAMES_PER_SECTOR
     mm = np.memmap(iso_path, dtype=np.uint8, mode="r+")
     changed = 0
     try:
@@ -64,6 +76,9 @@ def apply(iso_path, level, say=print, progress=None):
             idx = (np.arange(a * BLOCK_BYTES, b_end * BLOCK_BYTES, dtype=np.int64).reshape(b_end - a, 16, dc.PAYLOAD_BYTES)
                    // stride[:, None, None])
             is_dark = (q == dark[0]) | (q == dark[1]) | (q == dark[2])
+            if bg is not None:
+                clean = bg[a * fpb:(b_end * fpb)].reshape(b_end - a, 16, channel.FRAMES_PER_SECTOR)[:, :, frame_of]
+                is_dark &= clean
             hit = is_dark & (np.arange(a * BLOCK_BYTES, b_end * BLOCK_BYTES, dtype=np.int64).reshape(b_end - a, 16, dc.PAYLOAD_BYTES)
                              % stride[:, None, None] == 0)
             if hit.any():

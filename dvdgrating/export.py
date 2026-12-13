@@ -348,7 +348,16 @@ def export_layout(out, pictures, notes, preset, spiral, calibration, stale, t0=N
         if level:
             if own:
                 step(len(own) - 1, 0.0)
-            changed = compat.apply(out, level, say=say,
+            near = frame_of = None
+            try:                                      # pictures' frames: the image's own dark cells stay as designed
+                from .holo import rows
+                boxes = [p.bounds() for p in layout.pictures]
+                near = rows.plan(boxes, spiral.preset, spiral, total, layout.theta_ref)["near"]
+                from .holo.post import frame_of_byte
+                frame_of, _ = frame_of_byte()
+            except Exception as e:                    # the plan is only a mask: without it the whole image is rotated
+                log(f"DVD compatibility: no picture mask ({e})")
+            changed = compat.apply(out, level, near=near, frame_of=frame_of, say=say,
                                    progress=(lambda done, n: step(len(own) - 1, done / max(n, 1))) if own else None)
             meta["compat"] = {"level": level, "changed": int(changed)}
             log(f"DVD compatibility level {level}: rotated {changed} dark bytes")
