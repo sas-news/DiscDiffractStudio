@@ -29,7 +29,15 @@ if BUNDLED:
     ROOT = getattr(sys, "_MEIPASS", ROOT)
 SCRIPT = os.path.join(ROOT, "scripts", "burn_iso.ps1")
 VERIFY = os.path.join(ROOT, "scripts", "verify_disc.py")
-SPEED_X = 4.0
+def _speed_from_env():
+    """DDSTUDIO_SPEED: the write speed in x (2, 4, 6, 8; a slower write makes stronger marks)."""
+    try:
+        return max(1.0, min(16.0, float((os.environ.get("DDSTUDIO_SPEED") or "4").strip() or "4")))
+    except ValueError:
+        return 4.0
+
+
+SPEED_X = _speed_from_env()
 def _passes_from_env():
     """DDSTUDIO_PASSES: how many times the same image is written over the disc (>1 needs a rewritable one)."""
     try:

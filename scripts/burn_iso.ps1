@@ -299,8 +299,11 @@ $device = [pscustomobject]@{
 $bytes = (Get-Item $Iso).Length
 $sectors = $bytes / 2048
 $rewritable = @($profiles | Where-Object { $_ -eq 0x12 -or $_ -eq 0x13 -or $_ -eq 0x1A }).Count -gt 0
+# the speed asked for, else the fastest the drive offers that is not above it (a slower write forms the marks
+# better; some media are rated above the speed the pattern writing wants), else the slowest it offers
 $speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
-if (-not $speed -and $rewritable) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
+if (-not $speed) { $speed = $speeds | Where-Object { $_.SectorsPerSecond / 676.37 -le $SpeedX + 0.05 } | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
+if (-not $speed) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -First 1 }
 $problems = @()
 if ($Passes -lt 1 -or $Passes -gt 8) { $problems += "the pass count must be 1 to 8" }
 if ($Passes -gt 1 -and -not $rewritable) { $problems += "multiple passes need a rewritable disc (DVD-RW or DVD+RW)" }
@@ -310,7 +313,7 @@ if (-not $rewritable -and ($medium.PhysicalMediaType -ne 9 -or ($profiles.Count 
 if (-not $rewritable -and (($medium.Status -band 2) -eq 0 -or -not $medium.PhysicallyBlank -or $medium.NextWritable -ne 0)) { $problems += "the disc is not blank" }
 if ($rewritable -and (($medium.Status -band 2) -eq 0 -or $medium.NextWritable -ne 0)) { Write-Host "rewritable disc with data: it will be overwritten" }
 if ($medium.FreeSectors -lt $sectors) { $problems += "the disc has $($medium.FreeSectors) free sectors, the image needs $sectors" }
-if (-not $speed) { $problems += "the disc does not offer a $SpeedX x write speed" }
+if (-not $speed) { $problems += "the disc offers no write speed the drive can use" }
 
 Write-Host "hashing $Iso ..."
 $sha = (Get-FileHash $Iso -Algorithm SHA256).Hash
@@ -320,7 +323,7 @@ $probe = [HoloBurn]::ProbeStream($Iso)
 $preflight = [pscustomobject]@{
     time = (Get-Date).ToString("o"); hardwareWritten = $false
     backend = "Windows IMAPI2 MsftDiscFormat2Data.Write with a seekable file IStream; settings as in DiscImageStudio 1.4.0 WindowsImapiBurner.BurnData"
-    device = $device; medium = $medium; supportedSpeeds = $speeds; selectedSpeed = $speed
+    device = $device; medium = $medium; supportedSpeeds = $speeds; speedRequested = $SpeedX; selectedSpeed = $speed
     image = $Iso; bytes = $bytes; sectors = $sectors; sha256 = $sha; streamProbe = $probe
     fullCapacityImage = ($sectors -eq $medium.TotalSectors); rewritable = $rewritable; passes = $Passes; problems = $problems
 }
