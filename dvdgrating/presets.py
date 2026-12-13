@@ -1994,8 +1994,10 @@ def _animation(obj, place):
             views, linear, border_mm = _grey_views(obj, place, in_turn_order(place, specs), shifts, turned)
     text = (f"黑白动画：{n} 帧（{_names(specs)}）" + (f"，会聚平移 {shifts[0]:+.2f} 到 {shifts[-1]:+.2f} mm" if shifts else "")
             + _edge_text(border_mm) + _reversed_text(place))
-    if n == 2 and not custom:                             # two frames: the single-byte pair
-        return _two_bytes(obj, place, views, linear, text, border_mm)
+    if n == 2 and not custom:                             # two frames: the pair, with the period compensated per cell
+        # (the fixed single-byte pair shows only the band of the picture whose light happens to point at the eye;
+        # at 24 mm with a dark background that is a visible band instead of the whole picture, see ja.9)
+        return _two_strings(place, views, linear, text, border_mm, 500.0)
     if pose_mm is not None:
         text += f"；按观看距离 {pose_mm / 10:g} cm 设计"
     # every view for the pose in which a single eye in the middle sees it green at the object's centre
