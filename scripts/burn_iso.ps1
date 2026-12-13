@@ -4,15 +4,16 @@ Burn an ISO to a blank DVD-R through Windows IMAPI2, the same way DiscImageStudi
 
 .DESCRIPTION
 Without -Burn this only inspects the recorder and the disc and hashes the image (nothing is written).
-With -Burn it writes the image once, at the requested speed, and closes the disc. One attempt per log
-directory; there is no automatic retry.
+With -Burn it writes the image once (or -Passes times over the same image, for a rewritable disc), at the
+requested speed, and closes the disc on the last pass. One attempt per log directory; there is no automatic retry.
 
 The IMAPI2 calls and settings mirror DiscImageStudio's WindowsImapiBurner.BurnData:
 MsftDiscFormat2Data, BufferUnderrunFreeDisabled = false,
 ForceMediaToBeClosed = true, ForceOverwrite = false, SetWriteSpeed(descriptor), Write(IStream).
 The image is handed over as a seekable file stream (SHCreateStreamOnFileEx).
 
-Refuses to write unless the disc is a blank DVD-R (profile 0x11) with room for the image.
+Refuses to write unless the disc is a blank DVD-R (profile 0x11) or a rewritable DVD with room for the image; a
+rewritable disc that still holds an image is quick-erased (or overwritten, with IMAPI2's ForceOverwrite).
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts\burn_iso.ps1 -Iso output\my_disc.iso -ExpectedSha256 DED9...
@@ -24,7 +25,8 @@ param(
     [double]$SpeedX = 4.0,
     [string]$LogDir,
     [switch]$Burn,
-    [string]$Authorization
+    [string]$Authorization,
+    [int]$Passes = 1
 )
 
 $ErrorActionPreference = "Stop"
@@ -111,10 +113,10 @@ public static class HoloBurn
     }
 
     public static HoloBurnResult Run(string recorderId, string isoPath, int sectorsPerSecond, bool pureCav,
-        string progressPath, string clientName)
+        string progressPath, string clientName, bool closeMedia = true)
     {
         HoloBurnResult result = null;
-        Thread thread = new Thread(delegate() { result = Burn(recorderId, isoPath, sectorsPerSecond, pureCav, progressPath, clientName); });
+        Thread thread = new Thread(delegate() { result = Burn(recorderId, isoPath, sectorsPerSecond, pureCav, progressPath, clientName, closeMedia); });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Name = "dvd-hologram.IMAPI2";
         thread.Start();
@@ -123,7 +125,7 @@ public static class HoloBurn
     }
 
     private static HoloBurnResult Burn(string recorderId, string isoPath, int sectorsPerSecond, bool pureCav,
-        string progressPath, string clientName)
+        string progressPath, string clientName, bool closeMedia)
     {
         HoloBurnResult r = new HoloBurnResult();
         Stopwatch watch = Stopwatch.StartNew();
@@ -190,7 +192,7 @@ public static class HoloBurn
 
             r.Stage = "configure";
             format.BufferUnderrunFreeDisabled = false;
-            format.ForceMediaToBeClosed = true;             // closed, so it can be read back and verified
+            format.ForceMediaToBeClosed = closeMedia;       // the last pass closes, so the disc can be read back
             format.ForceOverwrite = rewritable && ((r.MediaStatusBefore & 2) == 0);
             format.SetWriteSpeed(sectorsPerSecond, pureCav);
             r.ActualSpeed = Convert.ToInt32(format.CurrentWriteSpeed);
@@ -300,6 +302,8 @@ $rewritable = @($profiles | Where-Object { $_ -eq 0x12 -or $_ -eq 0x13 -or $_ -e
 $speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
 if (-not $speed -and $rewritable) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
 $problems = @()
+if ($Passes -lt 1 -or $Passes -gt 8) { $problems += "the pass count must be 1 to 8" }
+if ($Passes -gt 1 -and -not $rewritable) { $problems += "multiple passes need a rewritable disc (DVD-RW or DVD+RW)" }
 if ($bytes % 2048 -ne 0 -or $sectors % 16 -ne 0) { $problems += "image is not a whole number of ECC blocks" }
 # media type 9 is a single-layer DVD-R; the profiles, when the drive lists any, must say so too (none listed: the type decides)
 if (-not $rewritable -and ($medium.PhysicalMediaType -ne 9 -or ($profiles.Count -gt 0 -and $profiles -notcontains 0x11))) { $problems += "the disc is not a DVD-R (profile 0x11) or a rewritable DVD" }
@@ -318,7 +322,7 @@ $preflight = [pscustomobject]@{
     backend = "Windows IMAPI2 MsftDiscFormat2Data.Write with a seekable file IStream; settings as in DiscImageStudio 1.4.0 WindowsImapiBurner.BurnData"
     device = $device; medium = $medium; supportedSpeeds = $speeds; selectedSpeed = $speed
     image = $Iso; bytes = $bytes; sectors = $sectors; sha256 = $sha; streamProbe = $probe
-    fullCapacityImage = ($sectors -eq $medium.TotalSectors); rewritable = $rewritable; problems = $problems
+    fullCapacityImage = ($sectors -eq $medium.TotalSectors); rewritable = $rewritable; passes = $Passes; problems = $problems
 }
 Save-Json "preflight.json" $preflight
 $preflight | ConvertTo-Json -Depth 6
@@ -330,7 +334,7 @@ if ([string]::IsNullOrWhiteSpace($Authorization)) { throw "-Burn needs -Authoriz
 $attemptPath = Join-Path $LogDir "burn-attempt.json"
 if (Test-Path $attemptPath) { throw "this log directory already records a burn attempt; there is no automatic retry" }
 [pscustomobject]@{ time = (Get-Date).ToString("o"); authorization = $Authorization; image = $Iso; sha256 = $sha
-    sectors = $sectors; speed = $speed; device = $device.Id } | ConvertTo-Json -Depth 4 | Out-File -FilePath $attemptPath -Encoding utf8
+    sectors = $sectors; speed = $speed; passes = $Passes; device = $device.Id } | ConvertTo-Json -Depth 4 | Out-File -FilePath $attemptPath -Encoding utf8
 
 # A rewritable disc that still holds an image is written over: erase it quickly first (seconds to a minute),
 # then the ordinary write below runs on a blank disc.
@@ -354,20 +358,31 @@ if ($rewritable -and -not $mediumBlank) {
         Write-Host ("QUICK ERASE not possible (" + $_.Exception.Message + "); writing over the old image instead")
     }
 }
-Write-Host "BURN START: one attempt, $($speed.SectorsPerSecond) sectors/s"
-$result = [HoloBurn]::Run($recorderId, $Iso, $speed.SectorsPerSecond, $speed.PureCav, (Join-Path $LogDir "progress.log"), "dvd-hologram")
-# All sectors were reported written and the failure came at the finalising stage: the drive wrote the image
-# but could not close the session. The discs this program writes are looked at, not read as data discs, so this
-# is not a failed burn: keep the image and say so.
+Write-Host "BURN START: $Passes pass(es) over the same image, $($speed.SectorsPerSecond) sectors/s"
+$results = @()
 $warning = $null
-if (-not $result.Success -and $result.Stage -eq "write" -and $result.LastAction -eq 5 -and
-    $result.SectorsReportedWritten -ge ($sectors - 16)) {
-    $warning = "the drive could not close the session after all sectors were written (stage write); the image is on the disc"
-    $result.Success = $true
-    Write-Host ("BURN WARNING: " + $warning)
+for ($pass = 1; $pass -le $Passes; $pass++) {
+    $last = ($pass -eq $Passes)
+    if ($Passes -gt 1) { Write-Host "PASS $pass of $Passes" }
+    $result = [HoloBurn]::Run($recorderId, $Iso, $speed.SectorsPerSecond, $speed.PureCav, (Join-Path $LogDir "progress.log"), "dvd-hologram", $last)
+    $results += $result
+    if (-not $result.Success) {
+        # All sectors were reported written and the failure came at the finalising stage: the drive wrote the image
+        # but could not close the session. The discs this program writes are looked at, not read as data discs, so
+        # this is not a failed burn: keep the image and say so.
+        if ($last -and $result.Stage -eq "write" -and $result.LastAction -eq 5 -and
+            $result.SectorsReportedWritten -ge ($sectors - 16)) {
+            $warning = "the drive could not close the session after all sectors were written (stage write); the image is on the disc"
+            $result.Success = $true
+            Write-Host ("BURN WARNING: " + $warning)
+        } else {
+            break
+        }
+    }
 }
-$record = [pscustomobject]@{ time = (Get-Date).ToString("o"); result = $result; sha256 = $sha; automaticRetry = $false
-    readbackVerified = $false; opticalResultVerified = $false; warning = $warning }
+$result = $results[-1]
+$record = [pscustomobject]@{ time = (Get-Date).ToString("o"); result = $result; passes = $results; passesRequested = $Passes
+    sha256 = $sha; automaticRetry = $false; readbackVerified = $false; opticalResultVerified = $false; warning = $warning }
 if ($result.Success) {
     Save-Json "burn-result.json" $record
     Write-Host ("BURN COMPLETE in {0:N0} s: IMAPI2 returned success after closing the session." -f $result.ElapsedSeconds)
