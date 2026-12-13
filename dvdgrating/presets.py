@@ -1594,6 +1594,24 @@ def _single(obj, place):
     specs = _frames_of(obj, "single")
     views, linear, _ = _grey_views(obj, place, specs, None)
     if place.sideways:                                    # the same picture for both eyes: a stereo pair without depth
+        # A picture that reaches far from its middle line needs the period of every cell compensated, or the eye
+        # only sees the strip that happens to point at it: at 40 mm on a 43 mm radius the edges are 40 degrees
+        # out and the picture comes out sheared round the circles. The animation preset does this for its frames;
+        # do the same here for a wide picture (the single-byte pair alone is fixed at 50 cm).
+        reach = float(np.degrees(np.arctan2(0.5 * float(max(place.size)),
+                                            max(1.0, float(np.hypot(*place.centre)) - 0.5 * float(max(place.size))))))
+        if reach > 30.0 or eye_distance_of(obj) is not None:
+            eye_mm = eye_distance_of(obj) or 500.0
+            u_views = [U_BYTE[0x92], U_BYTE[0xB9]]
+            periods = [period_for(u) for u in u_views]
+            carriers = _strings_for(place, periods, lambda k: _cyclopean(place, u_views[k], eye_mm), shared=True)
+            gains = tuple(min(periods) / p for p in periods)
+            src = (f"单张图（左右眼相同、广角补偿）：{_names(specs)}；边到中线 {reach:.0f}°，按观看距离 "
+                   f"{eye_mm / 10:g} cm 设计")
+            return (_parts([views[0], views[0].copy()], carriers, gains, linear,
+                           obj.get("interleave", "tracks"), off=int(obj.get("off_byte", OFF_BYTE))),
+                    {"source": src, "edge_mask_mm": 0.0,
+                     "design": _design(place, 0.5 * (u_views[0] + u_views[1]), eye_mm, u_views)})
         return _two_bytes(obj, place, [views[0], views[0].copy()], linear, f"单张图（左右眼相同）：{_names(specs)}")
     return (_parts(views, (0x92,), (1.0,), linear, off=int(obj.get("off_byte", OFF_BYTE))),
             {"source": f"单张图：{_names(specs)}", "edge_mask_mm": 0.0,
