@@ -1600,7 +1600,7 @@ def _single(obj, place):
         # do the same here for a wide picture (the single-byte pair alone is fixed at 50 cm).
         reach = float(np.degrees(np.arctan2(0.5 * float(max(place.size)),
                                             max(1.0, float(np.hypot(*place.centre)) - 0.5 * float(max(place.size))))))
-        if reach > 30.0 or eye_distance_of(obj) is not None:
+        if obj.get("compensate_wide") is True or eye_distance_of(obj) is not None:
             eye_mm = eye_distance_of(obj) or 500.0
             u_views = [U_BYTE[0x92], U_BYTE[0xB9]]
             periods = [period_for(u) for u in u_views]
