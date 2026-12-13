@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Burn an ISO to a blank DVD-R through Windows IMAPI2, the same way DiscImageStudio 1.4.0 does.
 
