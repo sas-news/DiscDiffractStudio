@@ -51,6 +51,7 @@ def _passes_from_env():
 
 
 PASSES = _passes_from_env()
+SPEED_FORCE = (os.environ.get("DDSTUDIO_SPEED_FORCE") or "").strip() not in ("", "0", "false", "False")   # ask for a speed the drive does not offer
 CHECK_GOOD_FOR_S = 900                      # a check older than this is done again before a burn
 ACTIONS = {2: "准备", 3: "准备", 4: "写入", 5: "写完，正在收尾", 6: "完成", 7: "封盘"}
 # An image made with another calibration than DiscImageStudio's newest. One pack of blank discs can hold two kinds,
@@ -226,7 +227,7 @@ class Burner:
             rec = image_record(iso)
             log_dir = log_dir_for(iso)
             s.update(phase="检查光驱和盘，核对镜像，约半分钟", log_dir=log_dir, image=rec)
-            code, lines = _script(iso, rec["sha256"], log_dir, ("-Passes", str(PASSES)))
+            code, lines = _script(iso, rec["sha256"], log_dir, ("-Passes", str(PASSES)) + (("-ForceSpeed",) if SPEED_FORCE else ()))
             pre_path = os.path.join(log_dir, "preflight.json")
             pre = _read_json(pre_path) if os.path.exists(pre_path) and os.path.getmtime(pre_path) >= s["started"] - 1 else None
             problems = pre.get("problems") or [] if pre else []
@@ -277,7 +278,8 @@ class Burner:
         result = os.path.join(log_dir, "burn-result.json")
         failure = os.path.join(log_dir, "failure.json")
         try:
-            code, lines = _script(iso, sha256, log_dir, ("-Burn", "-Authorization", who, "-Passes", str(PASSES)))
+            code, lines = _script(iso, sha256, log_dir, ("-Burn", "-Authorization", who, "-Passes", str(PASSES))
+                                  + (("-ForceSpeed",) if SPEED_FORCE else ()))
             burned = code == 0 and os.path.exists(result)
             if burned:
                 s.update(burned=True, burn_seconds=_read_json(result).get("result", {}).get("ElapsedSeconds"), progress=1.0)

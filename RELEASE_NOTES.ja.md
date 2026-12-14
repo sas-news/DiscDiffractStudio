@@ -208,3 +208,12 @@ DiscImageStudio #188 の実測バイト（3B/3C/63/64、58/5D/B0/B7、9B）に�
   「単層DVD-Rではない／空白ではない」で止まっていました。
   - IMAPI2 の消去インターフェース（MsftDiscFormat2Erase）で消去可能かを問い合わせます
   - 判定結果は `preflight.json` の `rewritable` / `eraseCapable` で確認できます
+
+## v1.0.1-ja.19 の変更（実験的）
+
+- **未対応速度の強制要求**：`set DDSTUDIO_SPEED=2` と `set DDSTUDIO_SPEED_FORCE=1` を両方設定すると、
+  ドライブが提示していない 2x でも `SetWriteSpeed(2x)` を要求します。
+  - 受け付けたかは `burn-result.json` の `result.ActualSpeed` で確認（1352≒2x、2705≒4x）
+  - IMAPI2 は未対応速度を「最も近い対応速度」に丸めることがあるため、4x のままになる場合があります
+  - 丸められた場合も書き込みは続行します（結果に実際の速度が残ります）
+  - 定格外の速度は品質保証外です

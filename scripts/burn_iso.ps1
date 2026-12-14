@@ -26,7 +26,8 @@ param(
     [string]$LogDir,
     [switch]$Burn,
     [string]$Authorization,
-    [int]$Passes = 1
+    [int]$Passes = 1,
+    [switch]$ForceSpeed            # ask for -SpeedX even when the drive does not offer it
 )
 
 $ErrorActionPreference = "Stop"
@@ -320,7 +321,11 @@ try {
 $rewritable = @($profiles | Where-Object { $_ -eq 0x12 -or $_ -eq 0x13 -or $_ -eq 0x1A }).Count -gt 0 -or $eraseCapable
 # SpeedX 0 (the default): the lowest speed the drive offers, as DiscImageStudio picks it; a slower write also
 # forms the marks better. A positive SpeedX asks for that speed, else the fastest not above it, else the lowest.
-if ($SpeedX -le 0) {
+$speedForced = $false
+if ($ForceSpeed -and $SpeedX -gt 0) {
+    $speed = [pscustomobject]@{ SectorsPerSecond = [int][math]::Round($SpeedX * 676.37); PureCav = $false }
+    $speedForced = $true
+} elseif ($SpeedX -le 0) {
     $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -First 1
 } else {
     $speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
@@ -346,7 +351,8 @@ $probe = [HoloBurn]::ProbeStream($Iso)
 $preflight = [pscustomobject]@{
     time = (Get-Date).ToString("o"); hardwareWritten = $false
     backend = "Windows IMAPI2 MsftDiscFormat2Data.Write with a seekable file IStream; settings as in DiscImageStudio 1.4.0 WindowsImapiBurner.BurnData"
-    device = $device; medium = $medium; supportedSpeeds = $speeds; speedRequested = $SpeedX; selectedSpeed = $speed
+    device = $device; medium = $medium; supportedSpeeds = $speeds; speedRequested = $SpeedX; speedForced = $speedForced
+    selectedSpeed = $speed
     image = $Iso; bytes = $bytes; sectors = $sectors; sha256 = $sha; streamProbe = $probe
     fullCapacityImage = ($sectors -eq $medium.TotalSectors); rewritable = $rewritable; eraseCapable = $eraseCapable; passes = $Passes; problems = $problems
 }
