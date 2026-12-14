@@ -605,14 +605,15 @@ public sealed class Pictures : IDisposable
         }
     }
 
-    /// <summary>The picture at most `longest` pixels long, on black (transparent parts black), 32 bpp.</summary>
+    /// <summary>The picture at most `longest` pixels long, 32 bpp (a source with an alpha channel keeps it).</summary>
     static Bitmap Shrink(Image img, int longest)
     {
         double s = Math.Min(1.0, (double)longest / Math.Max(img.Width, img.Height));
         int w = Math.Max(2, (int)Math.Round(img.Width * s)), h = Math.Max(2, (int)Math.Round(img.Height * s));
         var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(bmp);
-        g.Clear(Color.Black);
+        // a source with an alpha channel keeps it; one without is drawn on black, as before
+        g.Clear((img.PixelFormat & PixelFormat.Alpha) != 0 ? Color.Transparent : Color.Black);
         g.InterpolationMode = s < 1 ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
@@ -640,7 +641,7 @@ public sealed class Pictures : IDisposable
         using var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(bmp))
         {
-            g.Clear(Color.Black);
+            g.Clear(Color.Transparent);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.CompositingQuality = CompositingQuality.HighQuality;
@@ -656,7 +657,6 @@ public sealed class Pictures : IDisposable
             for (int y = 0; y < h; y++) Marshal.Copy(data.Scan0 + y * data.Stride, bytes, y * 4 * w, 4 * w);
         }
         finally { bmp.UnlockBits(data); }
-        for (int i = 3; i < bytes.Length; i += 4) bytes[i] = 255;
         var made = new BaseImage(bytes, w, h, src.W, src.H);
         if (bases.TryAdd(key, made))
             lock (cacheGate)
