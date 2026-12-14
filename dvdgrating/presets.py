@@ -1430,6 +1430,11 @@ def build_object(obj, name, keep=None, export=False):
     track, block = track_stagger_of(obj)
     if track and (parts["interleave"] != "tracks" or overlays):
         raise ProjectError("沿轨道错开只能用在按圈轮流、不带上色的对象上。")
+    if opaque is not None:                                # a transparent part of the picture lets the one under it show:
+        # write only where this picture is opaque (its own mask decides; the picture under keeps its cells there)
+        if parts["interleave"] != "tracks":
+            raise ProjectError("透明的图片要用按圈轮流的写法（interleave \"tracks\"），不能一格一帧地写。")
+        mask = opaque if mask is None else (mask & opaque)
     pic = Picture(name, place.centre, place.size, parts["views"], parts["carriers"], parts["gains"], place.cell,
                   parts["linear"], parts["off"], parts["interleave"], parts["turns"], overlays=overlays, mask=mask,
                   stagger=stagger, track_stagger=track, track_block_mm=block)
