@@ -193,3 +193,10 @@ DiscImageStudio #188 の実測バイト（3B/3C/63/64、58/5D/B0/B7、9B）に�
   - DVD-RW（2x のみ）→ 2x
   - 指定したい場合：`set DDSTUDIO_SPEED=8`（2/4/6/8）。提示に無ければ「要求以下の最高」→ 無ければ最遅を使います
   - 実際の速度は `preflight.json` の `selectedSpeed` で確認できます
+
+## v1.0.1-ja.17 の変更
+
+- **速度プローブ**を追加しました：焼かずに「この盤とドライブが実際に受け付ける書き込み速度」を確認できます。
+  `engine\_internal\scripts\speed_probe.ps1` を PowerShell で実行すると、提示された速度一覧と、
+  1x〜8x を要求したときにドライブが実際に選んだ速度（`CurrentWriteSpeed`）を JSON で表示します。
+  提示外の速度（例：2x 非対応の DVD-R に 2x）を受け付けるドライブかどうかの判定に使えます。

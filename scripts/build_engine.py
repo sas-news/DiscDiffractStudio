@@ -58,6 +58,7 @@ def build():
             *data(os.path.join("data", "lang_en.json"), "data"),            # the reports in English (dvdgrating/lang.py)
             *data(os.path.join("data", "lang_ja.json"), "data"),            # the reports in Japanese (the same)
             *data(os.path.join("scripts", "burn_iso.ps1"), "scripts"),
+            *data(os.path.join("scripts", "speed_probe.ps1"), "scripts"),
             *data(os.path.join("scripts", "verify_disc.py"), "scripts"),
             "--collect-all", "onnxruntime"]
     # one photograph made into a stereo pair: the depth model (dvdgrating/depth3d.py)
