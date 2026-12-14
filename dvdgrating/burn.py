@@ -30,11 +30,15 @@ if BUNDLED:
 SCRIPT = os.path.join(ROOT, "scripts", "burn_iso.ps1")
 VERIFY = os.path.join(ROOT, "scripts", "verify_disc.py")
 def _speed_from_env():
-    """DDSTUDIO_SPEED: the write speed in x (2, 4, 6, 8; a slower write makes stronger marks)."""
+    """DDSTUDIO_SPEED: the write speed in x (2, 4, 6, 8). Unset: 0, the lowest speed the drive offers, as
+    DiscImageStudio picks it (a slower write makes stronger marks and is easier on the drive)."""
+    raw = (os.environ.get("DDSTUDIO_SPEED") or "").strip()
+    if not raw:
+        return 0.0
     try:
-        return max(1.0, min(16.0, float((os.environ.get("DDSTUDIO_SPEED") or "4").strip() or "4")))
+        return max(1.0, min(16.0, float(raw)))
     except ValueError:
-        return 4.0
+        return 0.0
 
 
 SPEED_X = _speed_from_env()

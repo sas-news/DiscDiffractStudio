@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File scripts\burn_iso.ps1 -Iso output\my_dis
 param(
     [Parameter(Mandatory = $true)][string]$Iso,
     [Parameter(Mandatory = $true)][string]$ExpectedSha256,
-    [double]$SpeedX = 4.0,
+    [double]$SpeedX = 0.0,          # 0: the lowest speed the drive offers (as DiscImageStudio picks)
     [string]$LogDir,
     [switch]$Burn,
     [string]$Authorization,
@@ -299,11 +299,15 @@ $device = [pscustomobject]@{
 $bytes = (Get-Item $Iso).Length
 $sectors = $bytes / 2048
 $rewritable = @($profiles | Where-Object { $_ -eq 0x12 -or $_ -eq 0x13 -or $_ -eq 0x1A }).Count -gt 0
-# the speed asked for, else the fastest the drive offers that is not above it (a slower write forms the marks
-# better; some media are rated above the speed the pattern writing wants), else the slowest it offers
-$speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
-if (-not $speed) { $speed = $speeds | Where-Object { $_.SectorsPerSecond / 676.37 -le $SpeedX + 0.05 } | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
-if (-not $speed) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -First 1 }
+# SpeedX 0 (the default): the lowest speed the drive offers, as DiscImageStudio picks it; a slower write also
+# forms the marks better. A positive SpeedX asks for that speed, else the fastest not above it, else the lowest.
+if ($SpeedX -le 0) {
+    $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -First 1
+} else {
+    $speed = $speeds | Where-Object { [math]::Abs($_.SectorsPerSecond / 676.37 - $SpeedX) -lt 0.05 } | Select-Object -First 1
+    if (-not $speed) { $speed = $speeds | Where-Object { $_.SectorsPerSecond / 676.37 -le $SpeedX + 0.05 } | Sort-Object SectorsPerSecond | Select-Object -Last 1 }
+    if (-not $speed) { $speed = $speeds | Sort-Object SectorsPerSecond | Select-Object -First 1 }
+}
 $problems = @()
 if ($Passes -lt 1 -or $Passes -gt 8) { $problems += "the pass count must be 1 to 8" }
 if ($Passes -gt 1 -and -not $rewritable) { $problems += "multiple passes need a rewritable disc (DVD-RW or DVD+RW)" }
